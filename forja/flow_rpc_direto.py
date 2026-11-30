@@ -67,6 +67,14 @@ class _FlowEndpointState:
         self.email: str = ""
         self.creditos_cache: int | None = None
         self.consecutive_incomum: int = 0
+        self.auth_blocked: bool = False
+        # Anti-Bucket Governor (evita estourar ~600 takes/3h e ativar castigo de 4h30 do Google Flow)
+        self.bucket_lock = threading.Lock()
+        self.bucket_units: int = 0
+        self.bucket_takes: int = 0
+        self.bucket_uploads: int = 0
+        self.bucket_window_start: float = time.time()
+        self.bucket_last_activity: float = 0.0
 
 
 _ENDPOINTS_LOCK = threading.Lock()
@@ -129,8 +137,8 @@ def _get_ep(cdp_url: str) -> _FlowEndpointState:
                             ep.creditos_cache = int(c_cfg["ultimo_saldo_creditos"])
                         except Exception:
                             pass
-            if not ep.project_url and u.endswith(":9225"):
-                ep.project_url = "https://flow.google.com/project/cff15a39-bcef-4bdb-bc36-c927668414c5"
+            if not ep.project_url:
+                ep.project_url = os.getenv("FLOW_PROJECT_URL", "").strip()
             _ENDPOINTS[u] = ep
         return ep
 
@@ -139,7 +147,7 @@ def carregar_registro_contas_flow() -> list[dict[str, Any]]:
     if not CONTAS_JSON_PATH.exists():
         return []
     try:
-        data = json.loads(CONTAS_JSON_PATH.read_text(encoding="utf-8"))
+        data = json.loads(CONTAS_JSON_PATH.read_text(encoding="utf-8-sig"))
         return list(data.get("contas") or [])
     except Exception:
         return []
@@ -386,62 +394,233 @@ def _cadenciar_disparo_nao_bloqueante(intervalo_s: float = 0.35, cdp_url: str = 
         ep.ultimo_dispatch_ts = time.time()
 
 
-def recarregar_aba_flow_anti_traffic(cdp_url: str = CDP_URL_PADRAO, forcar_novo_projeto: bool = False) -> bool:
+def _bucket_cfg() -> tuple[bool, int, float]:
+    """Lê config do Anti-Bucket Governor via env vars (padrão: 200 unidades -> respiro de 35 min)."""
+    enabled = str(os.getenv("FLOW_BUCKET_GOVERNOR", "1")).strip().lower() not in ("0", "false", "off", "no")
+    try:
+        max_units = int(os.getenv("FLOW_BUCKET_MAX_TAKES", "200"))
+    except Exception:
+        max_units = 200
+    try:
+        cooldown_min = float(os.getenv("FLOW_BUCKET_COOLDOWN_MIN", "35"))
+    except Exception:
+        cooldown_min = 35.0
+    if max_units <= 0 or cooldown_min <= 0:
+        return False, 0, 0.0
+    return enabled, max_units, cooldown_min
+
+
+def obter_status_bucket_flow(cdp_url: str | None = None) -> dict[str, Any]:
+    """Retorna o uso atual do balde (~200 takes+uploads por perna) de uma ou todas as contas."""
+    enabled, max_units, cooldown_min = _bucket_cfg()
+    agora = time.time()
+    with _ENDPOINTS_LOCK:
+        eps = {_norm_cdp(cdp_url): _ENDPOINTS[_norm_cdp(cdp_url)]} if (cdp_url and _norm_cdp(cdp_url) in _ENDPOINTS) else dict(_ENDPOINTS)
+    out = {}
+    for k, ep in eps.items():
+        out[k] = {
+            "bucket_units": ep.bucket_units,
+            "bucket_takes": ep.bucket_takes,
+            "bucket_uploads": ep.bucket_uploads,
+            "max_units": max_units,
+            "remaining": max(0, max_units - ep.bucket_units) if enabled else None,
+            "cooldown_remaining_s": max(0, int(ep.cooldown_until - agora)),
+            "governor_enabled": enabled,
+            "cooldown_min": cooldown_min,
+        }
+    return out
+
+
+def _aplicar_governor_anti_bucket(cdp_url: str, unidades: int = 1, tipo: str = "take", permitir_failover: bool = True) -> str:
+    """
+    Anti-Bucket Governor (contra castigo de 4h30 por TOO_MUCH_TRAFFIC):
+    - Cada take de vídeo = 1 unidade; cada upload `maseQ` = 1 unidade (uploads consomem o mesmo balde de tráfego!).
+    - Ao atingir `FLOW_BUCKET_MAX_TAKES` (padrão 200):
+      1) Se houver outra conta ativa saudável no pool, migra automaticamente para ela (0s parado!).
+      2) Se for conta única, aplica respiro preventivo de `FLOW_BUCKET_COOLDOWN_MIN` (padrão 35 min),
+         zera o contador do balde e retoma sem nunca disparar o castigo de 4h30 do Google (~2x mais vídeos/dia).
+    """
+    u = _norm_cdp(cdp_url)
+    enabled, max_units, cooldown_min = _bucket_cfg()
+    if not enabled:
+        return u
+
+    ep = _get_ep(u)
+    cooldown_s = cooldown_min * 60.0
+    agora = time.time()
+
+    with ep.bucket_lock:
+        # Se a conta já ficou parada >= cooldown_min, o balde respirou naturalmente -> zera contador!
+        if ep.bucket_last_activity > 0 and (agora - ep.bucket_last_activity) >= cooldown_s:
+            ep.bucket_units = 0
+            ep.bucket_takes = 0
+            ep.bucket_uploads = 0
+            ep.bucket_window_start = agora
+
+        # Alerta se uploads externos maseQ estiverem queimando o balde
+        if tipo == "upload" and ep.bucket_uploads == 40:
+            print(
+                f"  ⚠️ [ANTI-BUCKET @{u.split(':')[-1]}] 40 uploads maseQ nesta perna! "
+                "Dica: gerar imagens direto na Ultra via gerar_imagens_lote_rpc (ogiZ0b 4-em-1) gasta 0 uploads e dobra o teto de takes.",
+                flush=True,
+            )
+
+        if (ep.bucket_units + unidades) > max_units:
+            # Tenta failover imediato para outra conta saudável do pool antes de dormir!
+            if permitir_failover:
+                ativas = listar_contas_flow_ativas()
+                outras = [
+                    c_u for c_u in ativas
+                    if _norm_cdp(c_u) != u
+                    and not _get_ep(c_u).auth_blocked
+                    and _get_ep(c_u).cooldown_until <= agora
+                    and (_get_ep(c_u).bucket_units + unidades) <= max_units
+                ]
+                if outras:
+                    ep.cooldown_until = agora + cooldown_s
+                    ep.bucket_units = 0
+                    ep.bucket_takes = 0
+                    ep.bucket_uploads = 0
+                    ep.last_event = f"Respiro Anti-Bucket ({int(cooldown_min)} min) — failover ativo"
+                    _gravar_telemetria_live(force=True)
+                    alt_u = _norm_cdp(outras[next(_RR_COUNTER) % len(outras)])
+                    print(
+                        f"  🔄 [ANTI-BUCKET @{u.split(':')[-1]}] Limite de {max_units} unidades atingido — "
+                        f"migrando sem pausa para @{alt_u.split(':')[-1]} (respiro de {int(cooldown_min)} min na original).",
+                        flush=True,
+                    )
+                    return _aplicar_governor_anti_bucket(alt_u, unidades=unidades, tipo=tipo, permitir_failover=False)
+
+            # Conta única: faz o respiro preventivo limpo para evitar 4h30 de castigo!
+            ep.cooldown_until = agora + cooldown_s
+            ep.last_event = f"Respiro Anti-Bucket ({int(cooldown_min)} min após {ep.bucket_takes} takes + {ep.bucket_uploads} uploads)"
+            _gravar_telemetria_live(force=True)
+            print(
+                f"  🧊 [ANTI-BUCKET @{u.split(':')[-1]}] Atingiu {ep.bucket_units}/{max_units} unidades "
+                f"({ep.bucket_takes} takes + {ep.bucket_uploads} uploads). "
+                f"Pausa preventiva de {int(cooldown_min)} min para evitar castigo de 4h30 (TOO_MUCH_TRAFFIC)...",
+                flush=True,
+            )
+            fim_pausa = time.time() + cooldown_s
+            while time.time() < fim_pausa:
+                rest_s = max(0.0, fim_pausa - time.time())
+                ep.last_event = f"Respiro Anti-Bucket ({int(rest_s // 60)}m{int(rest_s % 60):02d}s restantes)"
+                _gravar_telemetria_live()
+                time.sleep(min(15.0, rest_s))
+            ep.bucket_units = 0
+            ep.bucket_takes = 0
+            ep.bucket_uploads = 0
+            ep.bucket_window_start = time.time()
+            ep.cooldown_until = 0.0
+            ep.last_event = "Pronta pós-respiro Anti-Bucket"
+            _gravar_telemetria_live(force=True)
+            print(f"  🟢 [ANTI-BUCKET @{u.split(':')[-1]}] Respiro concluído — retomando geração limpa!", flush=True)
+
+        ep.bucket_units += max(1, int(unidades))
+        if tipo == "upload":
+            ep.bucket_uploads += max(1, int(unidades))
+        else:
+            ep.bucket_takes += max(1, int(unidades))
+        ep.bucket_last_activity = time.time()
+    return u
+
+
+MAX_FLOW_PAGE_TABS = 2
+
+
+def _sanear_abas_cdp_zero_leak(u: str, max_page_tabs: int = 1) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """
+    Higiene rígida anti-leak de abas no Chrome Flow:
+    - Prioriza manter 1 aba `/project/<uuid>`, senão 1 aba `flow.google.com`/`labs.google`, senão 1 `about:blank`.
+    - Nunca fecha abas `/edit/` abertas manualmente pelo usuário.
+    - Fecha imediatamente abas excedentes e `omnibox-popup`.
+    """
+    tabs = json.loads(_ur.urlopen(f"{u}/json/list", timeout=3.0).read())
+    for t in tabs:
+        tu_omni = str(t.get("url") or "")
+        if "omnibox-popup" in tu_omni or ":8505" in tu_omni:
+            tid_o = t.get("id")
+            if tid_o:
+                try:
+                    _ur.urlopen(f"{u}/json/close/{tid_o}", timeout=1.5).read()
+                except Exception:
+                    pass
+
+    page_tabs = [t for t in tabs if t.get("type") == "page"]
+    if not page_tabs:
+        return None, []
+
+    def _tab_rank(t: dict[str, Any]) -> int:
+        tu = str(t.get("url") or "")
+        if "/edit/" in tu:
+            return 3
+        if "flow.google.com/project/" in tu or ("labs.google" in tu and "/project/" in tu):
+            return 0
+        if "flow.google.com" in tu or "labs.google" in tu:
+            return 1
+        if tu in ("about:blank", "chrome://newtab/", ""):
+            return 2
+        return 3
+
+    ordered = sorted(page_tabs, key=_tab_rank)
+    keep_limit = max(1, min(4, int(max_page_tabs)))
+    keep = ordered[:keep_limit]
+    keep_ids = {t.get("id") for t in keep}
+    for extra_t in ordered[keep_limit:]:
+        if _tab_rank(extra_t) == 3:
+            continue
+        tid_extra = extra_t.get("id")
+        if tid_extra and tid_extra not in keep_ids:
+            try:
+                _ur.urlopen(f"{u}/json/close/{tid_extra}", timeout=2.5).read()
+            except Exception:
+                pass
+    return keep[0], keep
+
+
+def recarregar_aba_flow_anti_traffic(
+    cdp_url: str = CDP_URL_PADRAO,
+    forcar_novo_projeto: bool = False,
+    _bypass_cooldown: bool = False,
+) -> bool:
     """
     Recarrega de forma limpa APENAS a conta `cdp_url` afetada por tráfego incomum (Windows / MacBook / Linux):
-    - Mantém o MESMO projeto por padrão (preservando todos os `mediaId` já gerados na onda!).
-    - Fecha abas duplicadas do Flow deixando 1 única `/project/<UUID>`.
+    - Trava Zero-Leak: fecha abas duplicadas deixando 1 única `/project/<UUID>` sem vazar novas abas.
+    - Detecta sessão deslogada (`accounts.google.com` -> `auth_blocked=True`) para não entrar em loop de reload.
     - Mantém o WebSocket CDP aberto do início ao fim: remove apenas `localStorage._grecaptcha` contaminado,
-      arma `trap-main.js` + `flow-core.js`, executa `Page.reload(ignoreCache=False)`, aguarda `trap.exec && SNlM0e`
-      subirem limpos e simula movimento humano de mouse via CDP!
+      arma `trap-main.js` + `flow-core.js`, executa `Page.reload(ignoreCache=False)` e aguarda `trap.exec && SNlM0e`.
     """
     import asyncio
     import websockets
 
     u = _norm_cdp(cdp_url)
     ep = _get_ep(u)
+    if ep.auth_blocked and not _bypass_cooldown:
+        return False
     ep.consecutive_incomum += 1
     criar_novo_proj = bool(forcar_novo_projeto)
     with ep.reload_lock:
         agora = time.time()
-        if (agora - ep.ultimo_reload_ts) < 18.0:
+        if not _bypass_cooldown and (agora - ep.ultimo_reload_ts) < 18.0:
             return False
         ep.ultimo_reload_ts = agora
         ep.reload_event.clear()
         with ep.dispatch_lock:
-            ep.ultimo_dispatch_ts = max(ep.ultimo_dispatch_ts, agora + 10.0)
+            ep.ultimo_dispatch_ts = max(ep.ultimo_dispatch_ts, agora + 8.0)
         try:
-            time.sleep(1.0)
-            tabs = json.loads(_ur.urlopen(f"{u}/json/list", timeout=3.0).read())
-            flow_tabs = [
-                t for t in tabs
-                if t.get("type") == "page" and (
-                    "flow.google.com/project/" in str(t.get("url") or "")
-                    or ("labs.google" in str(t.get("url") or "") and "/project/" in str(t.get("url") or ""))
-                )
-            ]
-            if len(flow_tabs) > 1:
-                for extra_t in flow_tabs[1:]:
-                    tid_extra = extra_t.get("id")
-                    if tid_extra:
-                        try:
-                            _ur.urlopen(f"{u}/json/close/{tid_extra}", timeout=3.0).read()
-                        except Exception:
-                            pass
-                flow_tabs = flow_tabs[:1]
-            old_proj_url = (
-                str(flow_tabs[0].get("url"))
-                if flow_tabs
-                else (ep.project_url or "https://flow.google.com/")
-            )
-            m_p = re.search(r"/project/([0-9a-fA-F-]{36})", old_proj_url)
-            if m_p:
-                old_proj_url = f"https://flow.google.com/project/{m_p.group(1)}"
-                if not criar_novo_proj:
-                    ep.project_url = old_proj_url
+            time.sleep(0.6)
+            primary_tab, _ = _sanear_abas_cdp_zero_leak(u, max_page_tabs=1)
+            cur_tab_url = str((primary_tab or {}).get("url") or "")
+            if "accounts.google.com" in cur_tab_url:
+                ep.auth_blocked = True
+                return False
+            m_cur = re.search(r"/project/([0-9a-fA-F-]{36})", cur_tab_url)
+            if m_cur and not criar_novo_proj:
+                ep.project_url = f"https://flow.google.com/project/{m_cur.group(1)}"
 
+            old_proj_url = ep.project_url or cur_tab_url or "https://flow.google.com/"
             proj_url = "https://flow.google.com/" if criar_novo_proj else old_proj_url
-            ws_target = str(flow_tabs[0].get("webSocketDebuggerUrl") or "") if flow_tabs else ""
+            ws_target = str((primary_tab or {}).get("webSocketDebuggerUrl") or "")
             if not ws_target:
                 req_new = _ur.Request(f"{u}/json/new?{proj_url}", method="PUT")
                 new_t = json.loads(_ur.urlopen(req_new, timeout=5.0).read())
@@ -819,7 +998,8 @@ def _normalizar_imagem_9x16_sem_bordas(fpath: Path) -> None:
         import cv2
         import numpy as np
 
-        im = cv2.imread(str(fpath))
+        raw_buf = np.fromfile(str(fpath), dtype=np.uint8)
+        im = cv2.imdecode(raw_buf, cv2.IMREAD_COLOR) if raw_buf.size > 0 else None
         if im is None:
             return
         h, w = im.shape[:2]
@@ -857,13 +1037,16 @@ def _normalizar_imagem_9x16_sem_bordas(fpath: Path) -> None:
                 x0 = max(0, (w - new_w) // 2)
                 im = im[:, x0 : x0 + new_w]
             im = cv2.resize(im, (720, 1280), interpolation=cv2.INTER_LANCZOS4)
-            cv2.imwrite(str(fpath), im, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+            ok_enc, enc_buf = cv2.imencode(".jpg", im, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+            if ok_enc:
+                fpath.write_bytes(enc_buf.tobytes())
     except Exception:
         pass
 
 
 def _subir_midia_direto_na_conta(fpath: Path, u: str) -> dict[str, Any]:
     _normalizar_imagem_9x16_sem_bordas(fpath)
+    u = _aplicar_governor_anti_bucket(u, unidades=1, tipo="upload", permitir_failover=False)
     mime, _ = mimetypes.guess_type(str(fpath))
     mime = mime or "image/png"
     b64 = base64.b64encode(fpath.read_bytes()).decode("ascii")
@@ -1068,6 +1251,7 @@ def gerar_video_rpc(
         u = escolher_conta_flow(exige_omni=True, min_creditos=24)
     else:
         u = _resolver_cdp_efetivo(cdp_url, owner_hint_ids=[first_frame_id or "", *((refs or [])[:1])])
+    u = _aplicar_governor_anti_bucket(u, unidades=1, tipo="take", permitir_failover=True)
     ep = _get_ep(u)
 
     ff_local = _garantir_ref_na_conta(first_frame_id, u) if first_frame_id else None
@@ -1080,14 +1264,14 @@ def gerar_video_rpc(
 
     if tipo == "i2v":
         if modelo == "veo_3_1_i2v_lite_low_priority":
-            modelos_tentativa = ["veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite"]
+            modelos_tentativa = ["veo_3_1_i2v_lite_low_priority"]
         elif modelo and modelo.startswith("macaron_cookie_"):
             modelos_tentativa = [modelo]
         elif modelo and (modelo.startswith("abra_") or modelo.startswith("omni_")):
             modelos_tentativa = [modelo, "abra_i2v_8s"]
             modelos_tentativa = list(dict.fromkeys(modelos_tentativa))
         else:
-            modelos_tentativa = [modelo or "veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite"]
+            modelos_tentativa = [modelo or "veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite_low_priority"]
             modelos_tentativa = list(dict.fromkeys(modelos_tentativa))
     elif tipo == "t2v":
         mod_t2v = (modelo or "veo_3_1_t2v_lite_low_priority").replace("_i2v_", "_t2v_")
@@ -1295,12 +1479,19 @@ def _disparar_sublote_video_rpc(
 
     exige_omni = bool(modelo and (modelo.startswith("macaron_cookie_") or modelo.startswith("abra_") or modelo.startswith("omni_")))
     if modelo == "veo_3_1_i2v_lite_low_priority":
-        modelos_tentativa = ["veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite"]
+        modelos_tentativa = ["veo_3_1_i2v_lite_low_priority"]
     elif exige_omni:
         modelos_tentativa = [modelo]
     else:
-        modelos_tentativa = [modelo or "veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite"]
+        modelos_tentativa = [modelo or "veo_3_1_i2v_lite_low_priority", "veo_3_1_i2v_lite_low_priority"]
         modelos_tentativa = list(dict.fromkeys(modelos_tentativa))
+
+    # Anti-Bucket Governor antes de disparar o pacote de takes (previne castigo de 4h30!)
+    u = _aplicar_governor_anti_bucket(u, unidades=len(itens_local), tipo="take", permitir_failover=True)
+    for it_c in itens_local:
+        raw_img = it_c.get("img") or it_c.get("first_frame_id")
+        if raw_img:
+            it_c["img"] = _garantir_ref_na_conta(str(raw_img), u)
 
     core_js = EXT_DIR / "flow-core.js"
     core_code = core_js.read_text(encoding="utf-8") if core_js.exists() else ""
@@ -1655,3 +1846,88 @@ def aguardar_midia_rpc(
             time.sleep(poll_interval_s)
 
     return {"ok": False, "erro": "TIMEOUT_POLLING_FLOW", "candidatos": ids, "cdp_url": u}
+
+
+def gerar_replace_1a1_gem_pix_2(
+    frame_viral_id: str,
+    avatar_ou_f0_id: str,
+    is_continuacao: bool = False,
+    aspecto: int = 2,
+    cdp_url: str = CDP_URL_PADRAO,
+    prompt_override: str | None = None,
+) -> dict[str, Any]:
+    """
+    Helper oficial de Replace 1:1 de Avatar em Nano Banana Pro (`GEM_PIX_2`):
+    - PROIBIDO usar `BELUGA` nesse caso: `BELUGA` congela o corpo do viral e gera colagem PNG de cabeça gigante.
+    - Usa o prompt literal limpo validado (sem travas extras que congelam iluminação/roupa/pescoço).
+    - Em `is_continuacao=False` (Cena 1): passe `[frame_viral_c1, foto_real_avatar]`.
+    - Em `is_continuacao=True` (Cena 2+): passe `[frame_viral_cN, f0_gerado]`.
+    """
+    if prompt_override and prompt_override.strip():
+        prompt = prompt_override.strip()
+    elif not is_continuacao:
+        prompt = (
+            "coloque a segunda pessoa no mesmo lugar e mesma pose, literalmente 100% igual, "
+            "da primeira pessoa da primeira imagem, sem nenhuma legenda ou texto escrito sobre o video"
+        )
+    else:
+        prompt = (
+            "coloque a segunda pessoa no mesmo lugar e mesma pose, literalmente 100% igual, "
+            "da primeira pessoa da primeira imagem, mantendo a mesma pessoa e roupa da segunda imagem, "
+            "sem nenhuma legenda ou texto escrito sobre o video"
+        )
+    return gerar_imagem_rpc(
+        prompt=prompt,
+        refs=[frame_viral_id, avatar_ou_f0_id],
+        modelo="GEM_PIX_2",
+        aspecto=aspecto,
+        cdp_url=cdp_url,
+    )
+
+
+def gerar_video_com_fallback_unsafe(
+    prompt: str,
+    first_frame_id: str | None = None,
+    destino_arquivo: str | Path | None = None,
+    modelo_preferido: str = "macaron_cookie_i2v_8s",
+    modelo_fallback: str = "veo_3_1_i2v_lite_low_priority",
+    aspecto: int = 1,
+    timeout_s: int = 240,
+    cdp_url: str = CDP_URL_PADRAO,
+) -> dict[str, Any]:
+    """
+    Dispara o vídeo no `modelo_preferido` (ex.: Omni 1.2 Flash `macaron_cookie_i2v_8s` para pilotos)
+    e, se o polling retornar falso-positivo `PUBLIC_ERROR_UNSAFE_GENERATION`, faz fallback automático
+    apenas daquele take para `modelo_fallback` (`veo_3_1_i2v_lite_low_priority`, 0 créditos).
+    """
+    r1 = gerar_video_rpc(
+        prompt=prompt,
+        first_frame_id=first_frame_id,
+        modelo=modelo_preferido,
+        aspecto=aspecto,
+        cdp_url=cdp_url,
+    )
+    if r1.get("ok") and r1.get("cands"):
+        dl1 = aguardar_midia_rpc(r1, tipo="video", destino_arquivo=destino_arquivo, timeout_s=timeout_s, cdp_url=r1.get("cdp_url") or cdp_url)
+        if dl1.get("ok"):
+            dl1["modelo_usado"] = modelo_preferido
+            return dl1
+        err1 = str(dl1.get("erro") or "")
+        if "UNSAFE" not in err1.upper() or modelo_preferido == modelo_fallback:
+            return dl1
+        print(f"  ⚠️ [AUTO-FALLBACK UNSAFE] {modelo_preferido} retornou {err1} -> caindo take para {modelo_fallback}...", flush=True)
+    elif modelo_preferido == modelo_fallback:
+        return r1
+
+    r2 = gerar_video_rpc(
+        prompt=prompt,
+        first_frame_id=first_frame_id,
+        modelo=modelo_fallback,
+        aspecto=aspecto,
+        cdp_url=cdp_url,
+    )
+    if not (r2.get("ok") and r2.get("cands")):
+        return r2
+    dl2 = aguardar_midia_rpc(r2, tipo="video", destino_arquivo=destino_arquivo, timeout_s=timeout_s, cdp_url=r2.get("cdp_url") or cdp_url)
+    dl2["modelo_usado"] = modelo_fallback
+    return dl2
