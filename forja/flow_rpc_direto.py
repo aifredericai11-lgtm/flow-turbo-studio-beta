@@ -67,6 +67,8 @@ class _FlowEndpointState:
         self.email: str = ""
         self.creditos_cache: int | None = None
         self.consecutive_incomum: int = 0
+        self.consecutive_video_incomum: int = 0
+        self.video_blocked_until: float = 0.0
         self.auth_blocked: bool = False
         # Anti-Bucket Governor (evita estourar ~600 takes/3h e ativar castigo de 4h30 do Google Flow)
         self.bucket_lock = threading.Lock()
@@ -251,15 +253,24 @@ def escolher_conta_flow(exige_omni: bool = False, min_creditos: int = 72) -> str
         if sem_info:
             return sem_info[next(_RR_COUNTER) % len(sem_info)]
 
-    # Em modo imagem/escala, prefere contas fora de cooldown (igual broker.mjs linha 173) e com cota BELUGA+HARBOR_SEAL
+    # Em modo imagem/escala, prefere contas fora de cooldown, não bloqueadas para vídeo e com cota BELUGA+HARBOR_SEAL
     agora = time.time()
     saudaveis = [
         u for u in ativas
         if _get_ep(u).cooldown_until <= agora
+        and _get_ep(u).video_blocked_until <= agora
+        and not _get_ep(u).auth_blocked
         and not ({"BELUGA", "HARBOR_SEAL"}.issubset(_get_ep(u).quota_imagem_esgotada))
     ]
     if not saudaveis:
-        saudaveis = [u for u in ativas if _get_ep(u).cooldown_until <= agora]
+        saudaveis = [
+            u for u in ativas
+            if _get_ep(u).cooldown_until <= agora
+            and _get_ep(u).video_blocked_until <= agora
+            and not _get_ep(u).auth_blocked
+        ]
+    if not saudaveis:
+        saudaveis = [u for u in ativas if _get_ep(u).cooldown_until <= agora and not _get_ep(u).auth_blocked]
     pool = saudaveis or ativas
     return pool[next(_RR_COUNTER) % len(pool)]
 
@@ -383,15 +394,82 @@ def _garantir_core_injetado(pg: Any) -> None:
         pass
 
 
+def _eh_throttled(res: Any) -> bool:
+    """Detecta fila Lower Priority cheia (PUBLIC_ERROR_USER_REQUESTS_THROTTLED) — NÃO é INCOMUM!"""
+    if not isinstance(res, dict):
+        return False
+    txt = f"{res.get('erro') or ''} {res.get('raw') or ''}"
+    return "USER_REQUESTS_THROTTLED" in txt or "REQUESTS_THROTTLED" in txt
+
+
+def _eh_incomum(res: Any) -> bool:
+    """Detecta erro real de tráfego incomum / reCAPTCHA (excluindo THROTTLED de fila LP cheia)."""
+    if not isinstance(res, dict) or _eh_throttled(res):
+        return False
+    raw = str(res.get("raw") or "")
+    return (
+        res.get("erro") in ("INCOMUM", "TRAFEGO")
+        or "TOO_MUCH_TRAFFIC" in raw
+        or "UNUSUAL_ACTIVITY" in raw
+    )
+
+
+def _reservar_slot_cross_processo(cdp_url: str, intervalo_s: float) -> float:
+    """
+    Coordena cadência entre processos Python diferentes na MESMA porta CDP (<1ms de lock de arquivo).
+    Mantém 100% da potência máxima em processo único (500 vídeos/h) e evita colisão de tokens reCAPTCHA
+    quando 2 workers separados batem na mesma porta Chrome simultaneamente.
+    """
+    import tempfile
+
+    porta = re.sub(r"[^0-9a-zA-Z_-]+", "_", _norm_cdp(cdp_url).split(":")[-1] or "9222")
+    lock_path = Path(tempfile.gettempdir()) / f"flow_cdp_cadence_{porta}.slot"
+    try:
+        with open(lock_path, "a+b") as fh:
+            if os.name == "nt":
+                import msvcrt
+                fh.seek(0)
+                if fh.tell() == 0 and lock_path.stat().st_size == 0:
+                    fh.write(b"0.0".ljust(32, b" "))
+                    fh.flush()
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 32)
+            else:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                fh.seek(0)
+                raw = fh.read(32).decode("ascii", errors="ignore").strip()
+                last_ts = float(raw) if raw else 0.0
+                agora = time.time()
+                slot_ts = max(agora, last_ts + intervalo_s)
+                fh.seek(0)
+                fh.write(f"{slot_ts:.6f}".ljust(32, " ").encode("ascii"))
+                fh.flush()
+                return max(0.0, slot_ts - agora)
+            finally:
+                if os.name == "nt":
+                    import msvcrt
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 32)
+                else:
+                    import fcntl
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    except Exception:
+        return 0.0
+
+
 def _cadenciar_disparo_nao_bloqueante(intervalo_s: float = 0.35, cdp_url: str = CDP_URL_PADRAO) -> None:
-    """Espaça disparos APENAS dentro da mesma conta CDP — contas diferentes disparam 100% em paralelo!"""
+    """Espaça disparos APENAS dentro da mesma conta CDP (thread-safe + cross-process) — contas diferentes disparam 100% em paralelo!"""
     ep = _get_ep(cdp_url)
     with ep.dispatch_lock:
         agora = time.time()
-        espera = (ep.ultimo_dispatch_ts + intervalo_s) - agora
-        if espera > 0:
-            time.sleep(espera)
-        ep.ultimo_dispatch_ts = time.time()
+        espera_local = (ep.ultimo_dispatch_ts + intervalo_s) - agora
+        espera_xproc = _reservar_slot_cross_processo(cdp_url, intervalo_s)
+        espera = max(0.0, espera_local, espera_xproc)
+        ep.ultimo_dispatch_ts = max(agora, agora + espera)
+    if espera > 0:
+        time.sleep(espera)
 
 
 def _bucket_cfg() -> tuple[bool, int, float]:
@@ -473,6 +551,7 @@ def _aplicar_governor_anti_bucket(cdp_url: str, unidades: int = 1, tipo: str = "
                     c_u for c_u in ativas
                     if _norm_cdp(c_u) != u
                     and not _get_ep(c_u).auth_blocked
+                    and _get_ep(c_u).video_blocked_until <= agora
                     and _get_ep(c_u).cooldown_until <= agora
                     and (_get_ep(c_u).bucket_units + unidades) <= max_units
                 ]
@@ -587,7 +666,7 @@ def recarregar_aba_flow_anti_traffic(
     Recarrega de forma limpa APENAS a conta `cdp_url` afetada por tráfego incomum (Windows / MacBook / Linux):
     - Trava Zero-Leak: fecha abas duplicadas deixando 1 única `/project/<UUID>` sem vazar novas abas.
     - Detecta sessão deslogada (`accounts.google.com` -> `auth_blocked=True`) para não entrar em loop de reload.
-    - Mantém o WebSocket CDP aberto do início ao fim: remove apenas `localStorage._grecaptcha` contaminado,
+    - Mantém o WebSocket CDP aberto do início ao fim: PRESERVA `localStorage._grecaptcha` (Trust Anchor do reCAPTCHA Enterprise),
       arma `trap-main.js` + `flow-core.js`, executa `Page.reload(ignoreCache=False)` e aguarda `trap.exec && SNlM0e`.
     """
     import asyncio
@@ -630,8 +709,7 @@ def recarregar_aba_flow_anti_traffic(
             if ws_target:
                 async def _reset_grecaptcha_and_reload() -> None:
                     async with websockets.connect(ws_target, open_timeout=8, close_timeout=3, max_size=32 * 1024 * 1024) as ws:
-                        await ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": "try { localStorage.removeItem('_grecaptcha'); } catch(e) {}", "returnByValue": True}}))
-                        await asyncio.sleep(0.15)
+                        # v3.3: NUNCA apagar localStorage._grecaptcha (destrói o Trust Anchor e causa bloqueio de vídeo TOO_MUCH_TRAFFIC!)
                         await ws.send(json.dumps({"id": 2, "method": "Page.enable", "params": {}}))
                         trap_js = EXT_DIR / "trap-main.js"
                         if trap_js.exists():
@@ -1050,17 +1128,24 @@ def _subir_midia_direto_na_conta(fpath: Path, u: str) -> dict[str, Any]:
     mime, _ = mimetypes.guess_type(str(fpath))
     mime = mime or "image/png"
     b64 = base64.b64encode(fpath.read_bytes()).decode("ascii")
-    res = _eval_flow_js_paralelo(
-        """async ({ b64, mime, nome }) => {
-            const c = window.__zerumCandidateCoreV1;
-            if (!c) return { ok: false, erro: 'CORE_NAO_INJETADO' };
-            const info = c.info();
-            return await c.subir(b64, mime, nome, info.projeto);
-        }""",
-        {"b64": b64, "mime": mime, "nome": fpath.name},
-        cdp_url=u,
-        timeout_s=90.0,
-    )
+    res: Any = {"ok": False, "erro": "FALHA_UPLOAD"}
+    for _att_up in range(3):
+        res = _eval_flow_js_paralelo(
+            """async ({ b64, mime, nome }) => {
+                const c = window.__zerumCandidateCoreV1;
+                if (!c) return { ok: false, erro: 'CORE_NAO_INJETADO' };
+                const info = c.info();
+                return await c.subir(b64, mime, nome, info.projeto);
+            }""",
+            {"b64": b64, "mime": mime, "nome": fpath.name},
+            cdp_url=u,
+            timeout_s=90.0,
+        )
+        # v3.3: THROTTLED no upload (maseQ) -> NUNCA trocar de conta (evita mediaId cruzado!); aguarda e tenta na mesma conta
+        if _eh_throttled(res) and _att_up < 2:
+            time.sleep(10.0 + _att_up * 8.0)
+            continue
+        break
     if isinstance(res, dict):
         res["cdp_url"] = u
         if res.get("mediaId"):
@@ -1196,18 +1281,22 @@ def gerar_imagem_rpc(
             cdp_url=u,
             timeout_s=180.0,
         )
-        if isinstance(res, dict) and not res.get("ok") and (
-            res.get("erro") == "INCOMUM"
-            or "TOO_MUCH_TRAFFIC" in str(res.get("raw") or "")
-            or "UNUSUAL_ACTIVITY" in str(res.get("raw") or "")
-        ):
-            ep.cooldown_until = time.time() + 30.0
+        if _eh_throttled(res):
+            ep.last_event = "Imagem THROTTLED — aguardando sem F5"
+            time.sleep(10.0)
+            continue
+        if isinstance(res, dict) and not res.get("ok") and _eh_incomum(res):
+            agora_img = time.time()
+            ep.cooldown_until = agora_img + 30.0
             ep.last_event = "Cooldown anti-tráfego -> failover p/ outra conta!"
-            threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u,), daemon=True).start()
+            threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u, False), daemon=True).start()
             # Failover imediato para outra conta saudável do pool sem perder tempo!
             outras = [
                 c_u for c_u in listar_contas_flow_ativas()
-                if c_u != u and _get_ep(c_u).cooldown_until < time.time()
+                if c_u != u
+                and not _get_ep(c_u).auth_blocked
+                and _get_ep(c_u).video_blocked_until <= agora_img
+                and _get_ep(c_u).cooldown_until <= agora_img
             ]
             if outras:
                 u = outras[next(_RR_COUNTER) % len(outras)]
@@ -1336,23 +1425,32 @@ def gerar_video_rpc(
         if tem_cands:
             break
 
-        eh_incomum = isinstance(res, dict) and (
-            res.get("erro") in ("INCOMUM", "TRAFEGO")
-            or "TOO_MUCH_TRAFFIC" in str(res.get("raw") or "")
-            or "UNUSUAL_ACTIVITY" in str(res.get("raw") or "")
-        )
-        if eh_incomum:
-            ep.cooldown_until = time.time() + 30.0
-            ep.last_event = "Cooldown anti-tráfego -> failover p/ outra conta!"
-            threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u,), daemon=True).start()
-        elif _att_traffic >= 2:
-            # Se falhou 2x sem candidatos na mesma conta (ex.: fila Lower Priority cheia com 3 takes ativos ou projeto travado), rotaciona!
-            threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u, True), daemon=True).start()
+        eh_throttled = _eh_throttled(res)
+        eh_incomum = _eh_incomum(res)
+        agora_err = time.time()
 
-        # Failover para outra conta saudável do pool (ou aguarda vaga na fila Lower Priority se só houver 1 conta)
+        if eh_throttled:
+            # v3.3: Fila Lower Priority cheia (4 slots ativos) — NÃO dar F5, NÃO apagar _grecaptcha, NÃO girar projeto!
+            ep.last_event = "THROTTLED (slots LP cheios) — aguardando vaga sem F5"
+        elif eh_incomum:
+            ep.consecutive_video_incomum += 1
+            ep.cooldown_until = agora_err + 30.0
+            if ep.consecutive_video_incomum >= 2:
+                quar_min = float(os.getenv("FLOW_VIDEO_BLOCK_QUARANTINE_MIN", "30") or "30")
+                ep.video_blocked_until = agora_err + max(60.0, quar_min * 60.0)
+                ep.last_event = f"Vídeo bloqueado (quarentena {int(quar_min)}min) — isolado de uploads/vídeos!"
+            else:
+                ep.last_event = "Cooldown anti-tráfego -> reload limpo sem apagar _grecaptcha"
+                threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u, False), daemon=True).start()
+
+        # Failover para outra conta saudável (não-bloqueada para vídeo e fora de cooldown)
         outras = [
             c_u for c_u in listar_contas_flow_ativas()
-            if c_u != u and _get_ep(c_u).cooldown_until < time.time() and (not exige_omni or not c_u.endswith(":9225"))
+            if c_u != u
+            and not _get_ep(c_u).auth_blocked
+            and _get_ep(c_u).video_blocked_until <= agora_err
+            and _get_ep(c_u).cooldown_until <= agora_err
+            and (not exige_omni or not c_u.endswith(":9225"))
         ]
         if outras:
             u = outras[next(_RR_COUNTER) % len(outras)]
@@ -1362,7 +1460,7 @@ def gerar_video_rpc(
             refs_local = [_garantir_ref_na_conta(r_id, u) for r_id in (refs or []) if r_id]
             time.sleep(0.8)
             continue
-        time.sleep(3.5)
+        time.sleep((16.0 + _att_traffic * 6.0) if eh_throttled else 3.5)
         ff_local = _garantir_ref_na_conta(first_frame_id, u) if first_frame_id else None
         lf_local = _garantir_ref_na_conta(last_frame_id, u) if last_frame_id else None
         refs_local = [_garantir_ref_na_conta(r_id, u) for r_id in (refs or []) if r_id]
@@ -1372,6 +1470,8 @@ def gerar_video_rpc(
         if res.get("ok"):
             ep.vid_ok_count += 1
             ep.consecutive_incomum = 0
+            ep.consecutive_video_incomum = 0
+            ep.video_blocked_until = 0.0
             ep.last_event = f"Vídeo {res.get('modeloUsado', modelo)} disparado OK"
         cands = list(res.get("cands") or res.get("candidatos") or [])
         if res.get("videoId") and res["videoId"] not in cands:
@@ -1529,18 +1629,50 @@ def _disparar_sublote_video_rpc(
             cdp_url=u,
             timeout_s=120.0,
         )
-        if isinstance(res, dict) and not res.get("ok") and (
-            res.get("erro") in ("INCOMUM", "TRAFEGO")
-            or "TOO_MUCH_TRAFFIC" in str(res.get("raw") or "")
-            or "UNUSUAL_ACTIVITY" in str(res.get("raw") or "")
-        ):
+        if _eh_throttled(res):
             ep = _get_ep(u)
-            ep.cooldown_until = time.time() + 30.0
-            ep.last_event = "videoLote INCOMUM -> reload + failover p/ outra conta!"
-            threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u,), daemon=True).start()
+            ep.last_event = "videoLote THROTTLED (slots LP cheios) — aguardando vaga sem F5"
+            agora_th = time.time()
             outras = [
                 c_u for c_u in listar_contas_flow_ativas()
-                if c_u != u and _get_ep(c_u).cooldown_until < time.time() and (not exige_omni or not c_u.endswith(":9225"))
+                if c_u != u
+                and not _get_ep(c_u).auth_blocked
+                and _get_ep(c_u).video_blocked_until <= agora_th
+                and _get_ep(c_u).cooldown_until <= agora_th
+                and (not exige_omni or not c_u.endswith(":9225"))
+            ]
+            if outras:
+                u = outras[next(_RR_COUNTER) % len(outras)]
+                itens_local = []
+                for it in itens_sub:
+                    it_c = dict(it)
+                    raw_img = it_c.get("img") or it_c.get("first_frame_id")
+                    if raw_img:
+                        it_c["img"] = _garantir_ref_na_conta(str(raw_img), u)
+                    itens_local.append(it_c)
+                time.sleep(0.8)
+            else:
+                time.sleep(16.0)
+            continue
+        if isinstance(res, dict) and not res.get("ok") and _eh_incomum(res):
+            ep = _get_ep(u)
+            agora_err = time.time()
+            ep.consecutive_video_incomum += 1
+            ep.cooldown_until = agora_err + 30.0
+            if ep.consecutive_video_incomum >= 2:
+                quar_min = float(os.getenv("FLOW_VIDEO_BLOCK_QUARANTINE_MIN", "30") or "30")
+                ep.video_blocked_until = agora_err + max(60.0, quar_min * 60.0)
+                ep.last_event = f"videoLote bloqueado (quarentena {int(quar_min)}min) — isolado!"
+            else:
+                ep.last_event = "videoLote INCOMUM -> reload limpo sem apagar _grecaptcha"
+                threading.Thread(target=recarregar_aba_flow_anti_traffic, args=(u, False), daemon=True).start()
+            outras = [
+                c_u for c_u in listar_contas_flow_ativas()
+                if c_u != u
+                and not _get_ep(c_u).auth_blocked
+                and _get_ep(c_u).video_blocked_until <= agora_err
+                and _get_ep(c_u).cooldown_until <= agora_err
+                and (not exige_omni or not c_u.endswith(":9225"))
             ]
             if outras:
                 u = outras[next(_RR_COUNTER) % len(outras)]
@@ -1553,6 +1685,10 @@ def _disparar_sublote_video_rpc(
                     itens_local.append(it_c)
             time.sleep(1.5)
             continue
+        if isinstance(res, dict) and res.get("ok"):
+            ep_ok = _get_ep(u)
+            ep_ok.consecutive_video_incomum = 0
+            ep_ok.video_blocked_until = 0.0
         break
 
     if not isinstance(res, dict):

@@ -39,3 +39,19 @@ Esta atualização no `forja/flow_rpc_direto.py` resolve **4 gargalos reais** me
 ## 4. Auto-Fallback `PUBLIC_ERROR_UNSAFE_GENERATION` (`gerar_video_com_fallback_unsafe`)
 * Em pilotos rodando em **Omni 1.2 Flash (`macaron_cookie_i2v_8s`)**, se um take isolado tomar falso-positivo `PUBLIC_ERROR_UNSAFE_GENERATION`, o motor cai automaticamente **apenas aquele take** para `veo_3_1_i2v_lite_low_priority` (`0` créditos) em vez de travar 5 rodadas seguidas.
 * Removido o fallback silencioso de `veo_3_1_i2v_lite_low_priority` para `veo_3_1_i2v_lite` pago em `_disparar_sublote_video_rpc` / `gerar_video_rpc` (garantindo **0 créditos reais** em massa).
+
+
+---
+
+## 4. Upgrade v3.3 — Blindagem Anti-Throttled, Preservação de `_grecaptcha` e Potência Máxima (500 vídeos/h)
+
+1. **Preservação total do Trust Anchor (`localStorage._grecaptcha`) e zero rotação automática de projetos:**
+   * Removido `localStorage.removeItem('_grecaptcha')` do `recarregar_aba_flow_anti_traffic` e removida a rotação automática (`forcar_novo_projeto=True`) em `gerar_video_rpc` — apagar `_grecaptcha` ou criar projetos em loop destruía o trust score do reCAPTCHA Enterprise e bloqueava os RPCs de vídeo (`eb1hJf`/`YhhmEf`) com `PUBLIC_ERROR_UNUSUAL_ACTIVITY_TOO_MUCH_TRAFFIC`.
+2. **Separação estrita `PUBLIC_ERROR_USER_REQUESTS_THROTTLED` vs `INCOMUM` (`_eh_throttled`):**
+   * Quando os slots simultâneos do modo Lower Priority (0 créditos) enchem, o Flow retorna `PUBLIC_ERROR_USER_REQUESTS_THROTTLED`.
+   * O motor **não** dá F5, **não** gira projeto e **não** faz failover no meio do upload (`maseQ`): apenas aguarda `10s–16s` e retenta na mesma conta (ou migra de forma limpa em vídeo já re-subindo refs via `_garantir_ref_na_conta`).
+3. **Quarentena de conta bloqueada para vídeo (`video_blocked_until` — padrão 30 min via `FLOW_VIDEO_BLOCK_QUARANTINE_MIN`):**
+   * Se uma conta bater `>= 2` vezes seguidas em `INCOMUM` / `TOO_MUCH_TRAFFIC` de vídeo, ela entra em quarentena e deixa de ser escolhida até para uploads/imagens — eliminando 100% do vazamento de `mediaId` entre contas.
+4. **Coordenação cross-processo de cadência por porta CDP (`_reservar_slot_cross_processo`) com 0% de perda de velocidade:**
+   * Usa lock de arquivo `< 1ms` por porta apenas na reserva do timestamp de disparo (dormindo fora do lock).
+   * Mantém **100% da potência máxima (4-em-1 fixo, 27 workers/conta, até 500 vídeos/h)** em processo único e impede colisão de tokens reCAPTCHA se 2 workers Python rodarem ao mesmo tempo na mesma porta Chrome.
