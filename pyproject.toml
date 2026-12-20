@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flow-studio-kit"
+version = "0.5.4"
+description = "Standalone, pluggable Google Flow video automation engine, visual/audio QA, brainstorming studio, and CLI/REST SDK."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "websockets>=12.0",
+    "websocket-client>=1.6.0",
+    "playwright>=1.44.0",
+    "faster-whisper>=1.0.2",
+    "opencv-python>=4.9.0.80",
+    "numpy>=1.26.0",
+    "Pillow>=10.3.0",
+    "requests>=2.31.0",
+    "python-dotenv>=1.0.1",
+    "fastapi>=0.111.0",
+    "uvicorn>=0.30.0",
+    "pydantic>=2.7.0",
+]
+
+[project.optional-dependencies]
+vision = [
+    "mediapipe>=0.10.14",
+]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+flow-studio = "cli:main"
+
+[tool.setuptools]
+py-modules = ["cli"]
+
+[tool.setuptools.packages.find]
+include = ["flow_engine*", "adapters*", "brainstorm*", "studio_ui*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests", "brainstorm/tests"]

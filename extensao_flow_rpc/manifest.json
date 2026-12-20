@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Flow Studio Kit RPC (v0.5.4-clean)",
+  "version": "2.1.0",
+  "description": "Standalone Google Flow batchexecute bridge (v0.5.4-clean, native window.grecaptcha.enterprise.execute, CHUNK_MAX=23, 120s timeout, coalesced jwpduf polling).",
+  "minimum_chrome_version": "116",
+  "content_scripts": [
+    {
+      "js": [
+        "flow-core.js"
+      ],
+      "matches": [
+        "https://flow.google.com/*",
+        "https://labs.google/*"
+      ],
+      "run_at": "document_end",
+      "world": "MAIN"
+    }
+  ],
+  "host_permissions": [
+    "https://flow.google.com/*",
+    "https://labs.google/*"
+  ]
+}

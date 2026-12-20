@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flow Studio Kit · Sala de Brainstorming 3 Zonas</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-logo">⚡ FLOW STUDIO KIT</div>
+      <span id="engine-status-pill" class="pill pill-green">
+        <span class="dot"></span>
+        <span id="engine-status-text">Carregando motor...</span>
+      </span>
+      <span class="pill pill-yellow">0 Créditos · Low Priority</span>
+    </div>
+
+    <nav class="nav-tabs" role="tablist" aria-label="Navegação Principal">
+      <button class="nav-tab" role="tab" aria-selected="true" data-tab="brainstorm" onclick="switchTab('brainstorm')">
+        🧠 Sala de Brainstorming
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="monitor" onclick="switchTab('monitor')">
+        📊 Monitor &amp; Fila <span id="badge-jobs" class="badge-count">0</span>
+      </button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="settings" onclick="switchTab('settings')">
+        ⚙️ Config &amp; Adaptadores
+      </button>
+    </nav>
+
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button class="btn-sm" onclick="refreshEngineAndJobs()">🔄 Atualizar</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- TAB 1: SALA DE BRAINSTORMING DE 3 ZONAS -->
+    <section id="tab-brainstorm" class="tab-pane flex-pane active" role="tabpanel">
+
+      <!-- ZONA 1 (ESQUERDA): BANCO DE VIRAIS + BIBLIOTECA DE ELEMENTOS -->
+      <aside class="zone-left">
+        <div class="pane-header">
+          <div class="sub-tabs" style="width:100%;">
+            <button id="left-tab-virals" class="sub-tab active btn-sm" style="flex:1;justify-content:center;" onclick="setLeftTab('virals')">📚 Virais</button>
+            <button id="left-tab-assets" class="sub-tab btn-sm" style="flex:1;justify-content:center;" onclick="setLeftTab('assets')">🎞️ Elementos <span id="assets-count-pill" class="badge-count">0</span></button>
+          </div>
+        </div>
+
+        <div id="left-pane-virals" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+          <div class="pane-header" style="padding-top:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:12px;">Banco de Virais Transcritos</strong>
+              <span id="virals-count-pill" class="pill">0 itens</span>
+            </div>
+            <input type="text" id="viral-search-input" placeholder="Buscar transcrição, título, código..." oninput="debouncedLoadVirals()" />
+            <div class="grid-2">
+              <select id="viral-filter-lang" onchange="loadVirals()">
+                <option value="">🌐 Línguas</option>
+                <option value="en">🇺🇸 EN</option>
+                <option value="de">🇩🇪 DE</option>
+                <option value="fr">🇫🇷 FR</option>
+                <option value="pt">🇧🇷 PT</option>
+              </select>
+              <select id="viral-filter-tier" onchange="loadVirals()">
+                <option value="">📊 Status</option>
+                <option value="vendas">💰 Vendas</option>
+                <option value="viralizando">📈 Viralizando</option>
+                <option value="teste">🧪 Teste</option>
+                <option value="seco">❄️ Seco</option>
+              </select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;">
+              <select id="viral-sort-by" onchange="loadVirals()" style="width:auto;flex:1;">
+                <option value="sales">Ordenar: Vendas</option>
+                <option value="checkouts">Ordenar: Checkouts</option>
+                <option value="max_views">Ordenar: Max Views</option>
+                <option value="total_views">Ordenar: Views</option>
+              </select>
+              <button class="btn-xs" onclick="syncViralsCatalog()">🔄 Sync</button>
+              <button class="btn-xs" onclick="document.getElementById('mp4-upload-input').click()">🎙️ .mp4</button>
+              <input type="file" id="mp4-upload-input" accept="video/mp4,video/*" style="display:none;" onchange="importMp4ToCatalog(this.files[0])" />
+            </div>
+          </div>
+          <div id="viral-bank-list" class="scroll-list">
+            <span style="color:var(--text-muted);">Carregando...</span>
+          </div>
+        </div>
+
+        <div id="left-pane-assets" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+          <div class="pane-header" style="padding-top:8px;">
+            <strong style="font-size:12px;">🎞️ Elementos &amp; Uploads (.mp4 / .jpg / .png)</strong>
+            <button class="btn-yellow btn-sm" style="width:100%;justify-content:center;" onclick="document.getElementById('asset-upload-input').click()">
+              📤 Subir Clipe .mp4 ou Imagem
+            </button>
+            <input type="file" id="asset-upload-input" accept="video/*,image/*" style="display:none;" onchange="uploadAssetElement(this.files[0])" />
+          </div>
+          <div id="assets-bank-list" class="scroll-list">
+            <span style="color:var(--text-muted);">Suba clipes virais ou imagens para montar Tela Dividida / PiP.</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ZONA 2 (CENTRO): LOUSA VISUAL 4 COLUNAS + MATRIZ COMBINATÓRIA (OU EDITOR LINEAR) -->
+      <div class="zone-center">
+        <div class="board-topbar">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:14px;">🎨 Lousa Visual &amp; Matriz Combinatória</strong>
+              <span class="pill pill-green">🔒 Copy Exata Preservada</span>
+            </div>
+            <div class="sub-tabs">
+              <button id="mode-btn-matrix" class="sub-tab active btn-sm" onclick="setCenterMode('matrix')">🧩 Modo Lousa (Matriz)</button>
+              <button id="mode-btn-linear" class="sub-tab btn-sm" onclick="setCenterMode('linear')">🎬 Compositor Livre (Tela Dividida / PiP)</button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div>
+              <label class="section-label">Nome da Matriz / Mix</label>
+              <input type="text" id="board-format-name" value="Brainstorm Matrix Mix" oninput="saveBoardDebounced()" />
+            </div>
+            <div>
+              <label class="section-label">Produto / Oferta</label>
+              <input type="text" id="board-product" value="Daily Wellness Ritual" oninput="saveBoardDebounced()" />
+            </div>
+            <div>
+              <label class="section-label">Língua</label>
+              <select id="board-lang" onchange="saveBoardDebounced()">
+                <option value="en" selected>English (en-US)</option>
+                <option value="de">Deutsch (DE)</option>
+                <option value="fr">Français (FR)</option>
+                <option value="pt">Português (BR)</option>
+                <option value="es">Español (ES)</option>
+              </select>
+            </div>
+            <div>
+              <label class="section-label">CTA Mode &amp; Keyword</label>
+              <div style="display:flex;gap:5px;">
+                <select id="board-cta-mode" onchange="saveBoardDebounced()">
+                  <option value="dm_keyword" selected>DM Keyword</option>
+                  <option value="first_comment">1º Coment.</option>
+                </select>
+                <input type="text" id="board-cta-word" value="YES" style="width:68px;" oninput="saveBoardDebounced()" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODO LOUSA (4 COLUNAS) -->
+        <div id="center-mode-matrix" class="board-columns-wrap">
+          <div class="board-4col">
+            <div class="board-col">
+              <div class="board-col-head">
+                <span>🎣 Ganchos</span>
+                <button class="btn-xs btn-yellow" onclick="addBoardCard('hook')">+ Novo</button>
+              </div>
+              <div id="col-hook" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+
+            <div class="board-col">
+              <div class="board-col-head">
+                <span>⚙️ Mecanismos</span>
+                <button class="btn-xs btn-yellow" onclick="addBoardCard('mechanism')">+ Novo</button>
+              </div>
+              <div id="col-mechanism" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+
+            <div class="board-col">
+              <div class="board-col-head">
+                <span>🎨 Visuais</span>
+                <button class="btn-xs btn-yellow" onclick="addBoardCard('visual')">+ Novo</button>
+              </div>
+              <div id="col-visual" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+
+            <div class="board-col">
+              <div class="board-col-head">
+                <span>📣 CTAs</span>
+                <button class="btn-xs btn-yellow" onclick="addBoardCard('cta')">+ Novo</button>
+              </div>
+              <div id="col-cta" style="display:flex;flex-direction:column;gap:8px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODO COMPOSITOR LIVRE (TELA DIVIDIDA / LADO A LADO / PIP / TELA CHEIA) -->
+        <div id="center-mode-linear" class="board-columns-wrap" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <span class="section-label" style="margin:0;">🎬 Compositor Visual Livre por Cena (Clipes .mp4 + Imagens + Flow AI)</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-sm" onclick="addPuzzleScene()">➕ Cena</button>
+              <button class="btn-sm" onclick="compilePuzzlePreview()">🔄 Compilar &amp; Checar</button>
+            </div>
+          </div>
+          <div id="puzzle-scenes-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+          <div class="card" style="margin-top:10px;">
+            <span class="section-label">Inspetor AD06 / FormatRecipe (com layout &amp; secondary_slot)</span>
+            <pre id="inspector-output" class="mono code-box">Clique em "Compilar &amp; Checar" para inspecionar os prompts.</pre>
+          </div>
+        </div>
+
+        <!-- FOOTER MATRIZ COMBINATÓRIA -->
+        <footer id="matrix-footer" class="matrix-footer">
+          <div id="matrix-preview-drawer" class="matrix-preview-drawer"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="matrix-formula-pill" class="pill pill-yellow" style="font-size:11.5px;">
+                Matriz: 1 Ganchos × 1 Mecanismos × 1 Visuais = 1 Criativos
+              </span>
+              <button class="btn-sm" onclick="toggleMatrixPreview()">👁️ Prévia das Combinações</button>
+              <label style="display:flex;align-items:center;gap:4px;font-size:11.5px;">
+                Cópias/var:
+                <input type="number" id="matrix-count-per-var" value="1" min="1" max="5" style="width:52px;padding:3px 6px;" />
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button id="btn-launch-linear" class="btn-yellow" style="display:none;" onclick="launchLinearPuzzle()">🚀 Lançar Composição no Motor</button>
+              <button id="btn-launch-matrix" class="btn-yellow" onclick="launchMatrixOneClick()">🚀 Lançar Matriz no Motor</button>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      <!-- ZONA 3 (DIREITA): CHAT COPILOTO IA -->
+      <aside class="zone-right">
+        <div class="pane-header">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12.5px;">🤖 Copiloto IA</strong>
+            <span id="copilot-provider-pill" class="pill pill-blue">Detectando...</span>
+          </div>
+          <div>
+            <span class="section-label">Virais Pinados na IA</span>
+            <div id="pinned-virals-chips" class="pinned-chips">
+              <span style="font-size:11px;color:var(--text-muted);">Clique "📌 Pinar na IA" em um viral à esquerda</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="chat-feed" class="chat-feed">
+          <div class="chat-msg assistant">
+            <div>Pino seus melhores virais à esquerda e me peça novos ganchos, mecanismos ou cenários. Cada sugestão vira um botão <strong>➕ Jogar na Lousa</strong>!</div>
+          </div>
+        </div>
+
+        <div class="chat-input-area">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button class="btn-xs" onclick="quickChatPrompt('Me dê 2 ganchos novos usando os virais pinados')">+2 Ganchos</button>
+            <button class="btn-xs" onclick="quickChatPrompt('Sugira 1 mecanismo novo + 1 visual de cozinha pastel')">Mecanismo+Visual</button>
+            <button class="btn-xs" onclick="quickChatPrompt('Crie um CTA direto de alto comentário')">+CTA</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <textarea id="copilot-input" rows="2" placeholder="Converse com o Copiloto IA..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendCopilotChat();}"></textarea>
+            <button id="btn-send-chat" class="btn-yellow" onclick="sendCopilotChat()">Enviar</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- TAB 2: MONITOR & FILA -->
+    <section id="tab-monitor" class="tab-pane" role="tabpanel">
+      <div class="container-lg">
+        <div class="grid-4" id="monitor-kpis"></div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <div>
+              <h2 style="font-size:16px;font-weight:800;">Fila do Motor &amp; Matrizes em Execução</h2>
+              <p style="color:var(--text-secondary);font-size:12px;">Modelo padrão travado em 0 créditos (<code>veo_3_1_i2v_lite_low_priority</code>).</p>
+            </div>
+            <button onclick="refreshEngineAndJobs()">🔄 Atualizar Fila</button>
+          </div>
+          <div id="jobs-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONFIG & ADAPTADORES -->
+    <section id="tab-settings" class="tab-pane" role="tabpanel">
+      <div class="container-lg" style="max-width:860px;">
+        <div class="card">
+          <h2 style="font-size:16px;font-weight:800;margin-bottom:8px;">Conexões Chrome CDP &amp; Adaptadores</h2>
+          <div class="grid-2">
+            <div>
+              <label class="section-label">Portas Chrome CDP (ex: 9225-9236)</label>
+              <input type="text" id="cfg-cdp-ports" value="9225-9236" />
+            </div>
+            <div>
+              <label class="section-label">Diretório de Saída Local</label>
+              <input type="text" id="cfg-output-dir" />
+            </div>
+            <div>
+              <label class="section-label">Webhook URL (Opcional)</label>
+              <input type="text" id="cfg-webhook-url" placeholder="https://seu-endpoint.exemplo/webhook" />
+            </div>
+            <div>
+              <label class="section-label">Hub Upload URL (Opcional)</label>
+              <input type="text" id="cfg-hub-url" placeholder="http://127.0.0.1:3000" />
+            </div>
+          </div>
+          <div style="display:flex;gap:16px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cfg-pilot-first" checked /> Pilotos primeiro (3x)</label>
+            <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cfg-allow-paid" /> Permitir modelos pagos</label>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button class="btn-yellow" onclick="saveSettings()">💾 Salvar Configurações</button>
+            <button onclick="refreshEngineAndJobs()">🔍 Testar Portas CDP</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="section-label">Sincronização Opcional de Catálogo de Virais</span>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <input type="text" id="sync-recipes-file" placeholder="FLOW_VIRAL_RECIPES_FILE (opcional)" />
+            <input type="text" id="sync-sales-file" placeholder="FLOW_VIRAL_SALES_FILE (opcional)" />
+            <input type="text" id="sync-ranking-file" placeholder="FLOW_VIRAL_RANKING_FILE (opcional)" />
+            <input type="text" id="sync-spy-file" placeholder="FLOW_SPY_DB_FILE (opcional)" />
+          </div>
+          <button class="btn-primary" onclick="syncViralsFromSettings()">🔄 Sincronizar Catálogo Agora</button>
+        </div>
+
+        <div class="card">
+          <span class="section-label">Sonda ao Vivo de Endpoints CDP</span>
+          <div id="cdp-probe-list" class="mono" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

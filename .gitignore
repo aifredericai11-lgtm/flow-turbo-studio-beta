@@ -1,0 +1,36 @@
+# Python & Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Environment & Secrets
+.env
+*.local.json
+accounts_flow.json
+contas_flow.json
+
+# Runtime Data & Heavy Media
+data/
+outputs/
+_work/
+logs/
+*.mp4
+*.mov
+*.avi
+*.jpg
+*.jpeg
+*.png
+*.ass
+*.wav
+*.onnx
+!tests/**/*.json
+!examples/**/*
+
+data/*
+!data/.gitkeep
