@@ -1,0 +1,68 @@
+{
+  "format_id": "WARMUP_NOVELA_MICRODRAMA_IA",
+  "title": "Warmup AI Vertical Micro-Drama Cliffhanger (Novela 14-15s, 3x5s, Zero Subtitles)",
+  "language": "pt",
+  "product": "WARMUP_MICRODRAMA",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": true,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "warmup_microdrama",
+    "niche": "WARMUP",
+    "country": "BR_US_DE",
+    "source_ref": "AQN9MkDcxgOgnRsjGJTGo_pMMcADt10Mkiv7o0AXBOYmQOLehP8ZocWuNqzEVfROAzCvO-lyBK_4rjIKGlEwNJiQgxEf_P1035ouGll0SyVaAA.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true,
+    "target_duration_s": 14.7
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "two_people": true,
+      "expected_max_faces": 4,
+      "max_allowed_hands": 6,
+      "min_duration_s": 4.8,
+      "max_duration_s": 5.0,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "{var_drama_s1_img}",
+      "end_image_prompt": "{var_drama_s1_end_img}",
+      "video_prompt": "{var_drama_s1_vid}",
+      "speech": "{var_drama_s1_speech}"
+    },
+    {
+      "index": 1,
+      "two_people": true,
+      "expected_max_faces": 4,
+      "max_allowed_hands": 6,
+      "anchor_scene_indices": [0],
+      "min_duration_s": 4.8,
+      "max_duration_s": 5.0,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "{var_drama_s2_img}",
+      "end_image_prompt": "{var_drama_s2_end_img}",
+      "video_prompt": "{var_drama_s2_vid}",
+      "speech": "{var_drama_s2_speech}"
+    },
+    {
+      "index": 2,
+      "two_people": true,
+      "expected_max_faces": 4,
+      "max_allowed_hands": 6,
+      "anchor_scene_indices": [0, 1],
+      "min_duration_s": 4.3,
+      "max_duration_s": 4.5,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "{var_drama_s3_img}",
+      "end_image_prompt": "{var_drama_s3_end_img}",
+      "video_prompt": "{var_drama_s3_vid}",
+      "speech": "{var_drama_s3_speech}"
+    }
+  ]
+}

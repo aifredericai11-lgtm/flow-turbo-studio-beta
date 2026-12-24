@@ -1,0 +1,65 @@
+{
+  "format_id": "US_ED_ED56_149K",
+  "title": "US ED 149k — Bedroom Icepack Couple + Solo Kitchen Honey/Baking Soda Drink",
+  "language": "en",
+  "product": "SodaPeak",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": true,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "ed_couple_149k",
+    "niche": "US_ED",
+    "country": "US",
+    "geo": "US,CA,BR",
+    "age_restriction": "24+",
+    "cta_mode": "first_comment",
+    "source_ref": "149mil-views_1881170803112517.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "two_people": true,
+      "expected_max_faces": 2,
+      "max_allowed_hands": 4,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO (unique candid 9:16 vertical smartphone frame, slot #{var_slot_num}). Set inside {var_bedroom}. FOREGROUND LEFT ON BED (100% MODESTLY CLOTHED LOCK): {var_woman_ed_desc}, wearing {var_woman_ed_loungewear}, sits casually leaning back against pillows on the bed with a soft blue reusable cold gel ice pack resting cleanly on top of her fabric-covered knee, glancing back over her shoulder toward the open doorway on the right with a warm playful amused smile mid-sentence. BACKGROUND RIGHT IN OPEN DOORWAY (100% FULLY CLOTHED TORSO): Standing relaxed in the bright sunlit doorway behind the bed is {var_man_desc}, wearing {var_man_outfit}, smiling back warmly with a confident easygoing grin (keep his face, head, beard/hair, skin tone, and shirt 100% crisp and clear for Scenes 2 and 3). Realistic low-amplitude everyday skin variation with pores and natural expression lines, zero studio makeup, zero porcelain smoothing, zero beauty filter. Ordinary anonymous everyday American people, not resembling any celebrity. Captured on a 24mm smartphone lens with broad deep focus (0.5m to 3.5m sharp and legible, zero artificial Portrait bokeh), natural window autoexposure bloom, straight-out-of-camera neutral raw smartphone white balance, no warm orange LUT, strictly zero captions or overlays.",
+      "end_image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! Strictly zero text, zero subtitles, zero UI.\n\nMODE: END-FRAME CONTINUITY EDIT FROM REFERENCE 1 (exact same bedroom, exact same bed, exact same woman and man, exact same clothes, exact same static 24mm camera framing, 5 seconds later). The modestly clothed woman on the bed smiles playfully looking back toward the doorway with her hand resting gently near the blue gel ice pack on her covered knee, while {var_man_short} in the sunlit doorway leans casually with a warm confident knowing grin finishing his reply. Strictly zero bare legs, zero bare chest, zero captions, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen.\nSeconds 0.0-3.3: the modestly clothed woman seated on the bed with the blue reusable ice pack resting on her fabric-covered knee looks over her shoulder toward the sunlit doorway with a playful amused smile and says clearly in natural American English ({var_woman_ed_voice}): Wait, what did you put in that warm water? My legs are still shaking.\nSeconds 3.4-5.8: the fully clothed man standing in the sunlit doorway smiles warmly with an easygoing confident grin and replies clearly in natural American English ({var_man_voice}): Want me to make it again tonight?\nStatic locked-off 24mm handheld smartphone camera, zero zoom, zero cuts, natural causal shoulder-elbow-hand motion, clean indoor bedroom microphone acoustics, spoken voices only, zero music, zero captions, zero UI.",
+      "speech": "Wait, what did you put in that warm water? My legs are still shaking. Want me to make it again tonight?"
+    },
+    {
+      "index": 1,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: SOLO 1-PERSON KITCHEN CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_man_short} wearing {var_man_outfit} from the doorway of Reference 1 (identical face, head/hair, beard, skin tone, and shirt), now ALONE standing behind the kitchen counter inside {var_kitchen} (STRICTLY ZERO woman in frame). Front-facing eye-level smartphone shot (~70cm) showing his chest-up and a rustic wooden cutting board directly in front of him on the counter: his right 5-finger hand tilts a clear glass jar pouring golden raw honey smoothly into a clear drinking glass of warm water, while his left 5-finger hand steadies the board beside a small white ceramic bowl of grated fresh ginger, a neat pile of black peppercorns, a small heap of fine white baking soda, two fresh halved yellow lemons, and a matte stoneware mug. Realistic unretouched everyday skin texture, zero makeup, zero beauty filter, ordinary anonymous person. Captured on a 24mm smartphone lens with broad deep focus, natural window daylight bloom, straight-out-of-camera neutral smartphone white balance, no warm LUT, strictly zero captions or overlays.",
+      "end_image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! Strictly zero text, zero subtitles, zero UI.\n\nMODE: END-FRAME CONTINUITY EDIT FROM REFERENCE 1 (exact same man, shirt, kitchen cabinets, lighting, wooden cutting board, and static camera framing, 5 seconds later). The clear glass honey jar now rests upright cleanly on the left side of the wooden cutting board, while {var_man_short} holds a metal teaspoon in his right 5-finger hand stirring the golden warm water glass on the board, maintaining direct confident eye contact with the smartphone lens. Exactly two natural hands, strictly zero captions, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The man in the reference image speaks aloud in natural American English ({var_man_voice}): Baking soda, raw honey, crushed ginger, and black pepper. Pure natural blood flow with zero pills.\nStarting immediately on frame 1, he smoothly pours golden raw honey from the clear glass jar into the glass of warm water on the wooden cutting board, sets the jar down cleanly, and begins stirring with a metal teaspoon using causal shoulder-elbow-wrist-finger biomechanics while maintaining direct confident eye contact with the lens. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, clean kitchen microphone acoustics, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Baking soda, raw honey, crushed ginger, and black pepper. Pure natural blood flow with zero pills."
+    },
+    {
+      "index": 2,
+      "is_cta": true,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [1],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: SOLO 1-PERSON KITCHEN CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_man_short} wearing {var_man_outfit} in the EXACT SAME kitchen counter, cabinets, lighting, and rustic wooden cutting board from Reference 1 (STRICTLY ZERO second person in frame). On the wooden cutting board directly in front of him are the cloudy stirred glass of warm honey-ginger-baking-soda water with a metal teaspoon inside, the glass honey jar, the white ceramic bowl of ginger, black peppercorns, white baking soda, and halved yellow lemons. His right 5-finger hand stirs the cloudy warm glass briskly with the teaspoon while his left 5-finger hand rests beside the glass as he looks straight into the smartphone lens with a warm confident smile mid-sentence. Realistic unretouched everyday skin texture, 24mm smartphone broad deep focus, neutral raw color pipeline, strictly zero captions, zero text overlays, zero UI.",
+      "end_image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! Strictly zero text, zero subtitles, zero UI.\n\nMODE: END-FRAME CONTINUITY EDIT FROM REFERENCE 1 (exact same man, shirt, kitchen cabinets, lighting, wooden cutting board, and static camera framing, 5 seconds later). {var_man_short} lifts the cloudy stirred glass of warm honey-ginger-baking-soda water slightly up toward the smartphone lens in his right 5-finger hand while his left hand rests relaxed on the wooden board beside the lemons, smiling warmly straight into the camera. Exactly two natural hands, strictly zero captions, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same man speaks aloud in natural American English ({var_man_voice}): Stir it for ten seconds before bed. Click the link in the comments for the exact steps.\nStarting immediately on frame 1, he briskly stirs the cloudy warm drink glass with the metal spoon, lifts the glass slightly toward the camera with a warm genuine smile, and finishes every word cleanly before the clip ends. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Stir it for ten seconds before bed. Click the link in the comments for the exact steps."
+    }
+  ]
+}

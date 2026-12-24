@@ -55,6 +55,7 @@ class AdapterRegistry:
         from adapters.drive_rclone import RcloneOffloadAdapter
         from adapters.hub_001 import Hub001Adapter
         from adapters.webhook import HttpWebhookAdapter
+        from adapters.zerum_queue import ZerumQueueAdapter
 
         candidates: list[BaseAdapter] = [
             HttpWebhookAdapter(
@@ -64,6 +65,7 @@ class AdapterRegistry:
             ),
             RcloneOffloadAdapter(remote_base=config.rclone_remote),
             Hub001Adapter(hub_url=config.hub_url, enabled=config.hub_enabled),
+            ZerumQueueAdapter(staging_dir=config.zerum_staging_dir),
         ]
         return cls(adapters=candidates)
 

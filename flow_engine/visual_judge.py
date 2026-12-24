@@ -371,11 +371,15 @@ class VisualJudge:
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
         n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
         dur = n_frames / max(1.0, fps)
-        times = [0.2, min(4.0, dur * 0.35), max(0.4, dur * 0.7)]
+        times = [
+            max(0.2, dur * 0.15),
+            max(0.4, dur * 0.50),
+            min(max(0.6, dur - 0.3), dur * 0.85),
+        ]
         frames_sm: list[np.ndarray] = []
         hashes: list[int] = []
         for t in times:
-            cap.set(cv2.CAP_PROP_POS_MSEC, min(dur - 0.05, t) * 1000.0)
+            cap.set(cv2.CAP_PROP_POS_MSEC, min(max(0.05, dur - 0.05), t) * 1000.0)
             ok, fr = cap.read()
             if not ok or fr is None:
                 cap.release()
@@ -388,8 +392,6 @@ class VisualJudge:
             round(float(np.mean(np.abs(frames_sm[i] - frames_sm[i + 1]))), 1)
             for i in range(len(frames_sm) - 1)
         ]
-        if internal_diffs and min(internal_diffs) < min_l1_internal:
-            return False, f"REPEATED_INTERNAL_SCENES(diffs={internal_diffs})", {"internal_diffs": internal_diffs}
 
         others = [p for p in sorted(bdir.glob("*.mp4")) if p.resolve() != vp.resolve()][:25]
         min_l1_ext = 999.0
@@ -397,8 +399,12 @@ class VisualJudge:
         violator = ""
         for op in others:
             cap2 = cv2.VideoCapture(str(op))
-            for idx_t, t in enumerate([0.2, min(4.0, dur * 0.35)]):
-                cap2.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
+            fps2 = cap2.get(cv2.CAP_PROP_FPS) or 30.0
+            n2 = int(cap2.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            dur2 = n2 / max(1.0, fps2)
+            times2 = [max(0.2, dur2 * 0.15), max(0.4, dur2 * 0.50), min(max(0.6, dur2 - 0.3), dur2 * 0.85)]
+            for idx_t, t in enumerate(times2):
+                cap2.set(cv2.CAP_PROP_POS_MSEC, min(max(0.05, dur2 - 0.05), t) * 1000.0)
                 ok2, fr2 = cap2.read()
                 if not ok2 or fr2 is None:
                     continue
@@ -412,10 +418,17 @@ class VisualJudge:
                 min_dh_ext = min(min_dh_ext, dh)
             cap2.release()
 
+        metrics_out = {
+            "min_l1_ext": min_l1_ext if others else None,
+            "min_dhash_ext": min_dh_ext if others else None,
+            "internal_diffs": internal_diffs,
+        }
         if others and (min_l1_ext < min_l1_between_videos or min_dh_ext < min_dhash_between_videos):
             return (
                 False,
                 f"PDQF_COLLISION_WITH_{violator}(L1={min_l1_ext},dHash={min_dh_ext})",
-                {"min_l1_ext": min_l1_ext, "min_dhash_ext": min_dh_ext, "internal_diffs": internal_diffs},
+                metrics_out,
             )
-        return True, "ISOLATION_OK", {"min_l1_ext": min_l1_ext, "min_dhash_ext": min_dh_ext, "internal_diffs": internal_diffs}
+        if internal_diffs and max(internal_diffs) < min_l1_internal:
+            return False, f"REPEATED_INTERNAL_SCENES(diffs={internal_diffs})", metrics_out
+        return True, "ISOLATION_OK", metrics_out

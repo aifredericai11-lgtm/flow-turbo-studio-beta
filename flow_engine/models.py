@@ -22,12 +22,19 @@ class SlotSource(BaseModel):
 class SceneSpec(BaseModel):
     index: int = 0
     image_prompt: str = ""
+    end_image_prompt: str = ""
+    use_end_frame: bool = False
     video_prompt: str = ""
     speech: str = ""
     is_cta: bool = False
     is_zero_face: bool = False
     two_people: bool = False
     check_legs: bool = False
+    expected_max_faces: int | None = None
+    max_allowed_hands: int | None = None
+    anchor_scene_indices: list[int] | None = None
+    min_duration_s: float | None = None
+    max_duration_s: float | None = None
     aspect_video: int = 1  # 1 = 9:16, 2 = 16:9
     aspect_image: int = 2  # 2 = 9:16, 3 = 16:9
     reference_media_ids: list[str] = Field(default_factory=list)
@@ -47,11 +54,12 @@ class FormatRecipe(BaseModel):
     title: str = ""
     language: str = "en"
     product: str = ""
-    cta_word: str = "YES"
-    subtitle_style: str = "apenas_cta"
+    cta_word: str = ""
+    subtitle_style: str = "none"
     video_model: str = "veo_3_1_i2v_lite_low_priority"
     image_model: str = "BELUGA"
     has_person: bool = True
+    use_start_end_frames: bool = False
     preserve_exact_copy: bool = False
     scenes: list[SceneSpec] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)

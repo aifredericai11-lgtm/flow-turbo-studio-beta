@@ -69,7 +69,7 @@ class FlowStudioConfig:
     default_video_model: str = "veo_3_1_i2v_lite_low_priority"
     default_image_model: str = "BELUGA"
     max_workers: int = 10
-    video_chunk_max: int = 23
+    video_chunk_max: int = 4
     upload_cooldown_s: float = 20.0
     video_block_quarantine_min: float = 10.0
 
@@ -83,6 +83,7 @@ class FlowStudioConfig:
     rclone_remote: str = ""
     hub_url: str = ""
     hub_enabled: bool = False
+    zerum_staging_dir: str = ""
     viral_recipes_file: str = ""
     viral_sales_file: str = ""
     viral_ranking_file: str = ""
@@ -192,6 +193,7 @@ class FlowStudioConfig:
             rclone_remote=os.environ.get("FLOW_RCLONE_REMOTE", "").strip(),
             hub_url=os.environ.get("FLOW_HUB_URL", "").strip(),
             hub_enabled=os.environ.get("FLOW_HUB_ENABLED", "0").strip() in ("1", "true", "yes"),
+            zerum_staging_dir=os.environ.get("FLOW_ZERUM_STAGING_DIR", "").strip(),
             viral_recipes_file=os.environ.get("FLOW_VIRAL_RECIPES_FILE", "").strip(),
             viral_sales_file=os.environ.get("FLOW_VIRAL_SALES_FILE", "").strip(),
             viral_ranking_file=os.environ.get("FLOW_VIRAL_RANKING_FILE", "").strip(),
@@ -223,5 +225,6 @@ class FlowStudioConfig:
                 "webhook_configured": bool(self.webhook_url),
                 "rclone_configured": bool(self.rclone_remote),
                 "hub_enabled": bool(self.hub_enabled and self.hub_url),
+                "zerum_staging_configured": bool(self.zerum_staging_dir),
             },
         }

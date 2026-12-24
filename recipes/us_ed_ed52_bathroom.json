@@ -1,0 +1,50 @@
+{
+  "format_id": "US_ED_ED52_BATHROOM",
+  "title": "US ED Bathroom Demo — Clothed Young Woman + Baking Soda Box (Ref rid_2386002968919432)",
+  "language": "en",
+  "product": "SodaPeak",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": true,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "ed_female_22_34",
+    "niche": "US_ED",
+    "country": "US",
+    "geo": "US,CA,BR",
+    "age_restriction": "24+",
+    "cta_mode": "first_comment",
+    "source_ref": "rid_2386002968919432.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO (unique candid 9:16 vertical smartphone frame, slot #{var_slot_num}). Slightly high-angle frontal vertical smartphone shot inside {var_bathroom}. Centered in the bright bathroom is {var_woman_ed_desc}, wearing {var_woman_ed_casual} (100% fully covered legs in full-length pants/jeans, zero bare thighs, zero cleavage), seated comfortably on a low bath mat beside a small wooden bathroom tray; on the left bathroom shelf sit neatly folded towels and a classic orange rectangular Arm & Hammer Baking Soda box, and at the far right edge a man's legs in relaxed blue jeans and casual shoes stand calmly in the background. Her left 5-finger hand holds a clear glass bowl of smooth white baking soda cream paste while her right 5-finger hand gently mixes and applies a dab of the white paste onto a fresh whole ginger root resting on a small white ceramic dish, looking straight up into the smartphone lens with wide amused eyes and an authentic candid expression mid-sentence. Realistic unretouched skin texture, zero studio makeup, ordinary anonymous American woman, 24mm broad deep focus, straight-out-of-camera neutral white balance, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The woman in the reference image speaks aloud in natural American English ({var_woman_ed_voice}): Did you know if you mix Vicks and baking soda right before bed, you will not believe what happens by morning?\nStarting immediately on frame 1, she gently stirs and dabs the white baking soda paste from the clear glass bowl onto the natural ginger root on the ceramic dish with her right hand, then lifts bright surprised amused eyes straight to the camera lens with natural causal shoulder-elbow-hand motion. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Did you know if you mix Vicks and baking soda right before bed, you will not believe what happens by morning?"
+    },
+    {
+      "index": 1,
+      "is_cta": true,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_woman_ed_short} wearing {var_woman_ed_casual} inside the exact same bright home bathroom from Reference 1 (same walls, tile, shelves with folded towels, and soft daylight). New framing: chest-up frontal eye-level smartphone close-medium shot of her standing alone facing the lens. Centered at chest height she holds a classic orange rectangular cardboard box of Arm & Hammer Baking Soda upright in real life-size proportion (~14cm tall) with both natural 5-finger hands, front label legible toward the lens, smiling warmly straight into the camera mid-sentence. Natural unretouched skin texture, 24mm broad deep focus, neutral raw color pipeline, strictly zero captions, zero subtitles, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same woman speaks aloud in natural American English ({var_woman_ed_voice}): It supports deep natural blood flow overnight. Click the link in the comments for the complete step by step guide.\nStarting immediately on frame 1, holding the orange Arm & Hammer Baking Soda box steadily with both hands at chest height, she speaks warmly and enthusiastically straight into the camera lens with a friendly nod on the closing words. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "It supports deep natural blood flow overnight. Click the link in the comments for the complete step by step guide."
+    }
+  ]
+}

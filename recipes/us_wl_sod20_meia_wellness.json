@@ -1,0 +1,66 @@
+{
+  "format_id": "US_WL_SOD20_MEIA_WELLNESS",
+  "title": "US WL Wellness Winner SOD20 — First-Person Bed POV Baking Soda in White Sock (Sodatide)",
+  "language": "en",
+  "product": "Sodatide",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": false,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "pov_bed_meia",
+    "niche": "US_WL",
+    "country": "US",
+    "geo": "US,CA,BR",
+    "age_restriction": "24+",
+    "cta_mode": "dm_keyword",
+    "cta_keyword": "yes",
+    "source_ref": "SOD20_MEIA_POV_CAMA",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "is_zero_face": true,
+      "expected_max_faces": 0,
+      "max_allowed_hands": 2,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO — FIRST-PERSON OVERHEAD POV ON BED (slot #{var_slot_num}, STRICTLY ZERO FACE, ZERO HEAD, ZERO UPPER TORSO IN FRAME!). High-angle 65-degree first-person smartphone POV looking straight down over the seated person's own outstretched legs wearing {var_pov_bed_pants}, sitting on {var_pov_bed_bedding} inside {var_pov_bed_room}. Visible in frame are {var_pov_bed_skin}: the left 5-finger hand holds a clean thick white ribbed cotton crew sock upright and open between both bare feet resting on the folded bath towel, while the right 5-finger hand tilts a wooden teaspoon heaped with fine white baking soda directly over the open mouth of the white sock to pour it inside. Resting upright on the bedspread just above the toes is an authentic classic orange rectangular cardboard box printed 'Arm & Hammer Pure Baking Soda' (keep retail package crisp and natural). Authentic everyday skin texture on hands and feet, 24mm smartphone broad deep focus, natural soft bedroom lamp light bloom, straight-out-of-camera neutral raw color pipeline, strictly ZERO face/head, ZERO bare thighs, ZERO captions, ZERO UI.",
+      "end_image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: END-FRAME CONTINUITY EDIT FROM REFERENCE 1 (EXACT SAME first-person top-down bed POV, exact same legs, pants, skin tone, bare feet on bath towel, bedding, orange Arm & Hammer box, and static overhead camera, 5 seconds later — STRICTLY ZERO face/head!). The white baking soda powder has been poured neatly down inside the open white ribbed cotton sock held by the left 5-finger hand while the right 5-finger hand holds the now-empty wooden teaspoon slightly to the right cleanly. Exactly two 5-finger hands, strictly zero captions, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. Offscreen speaker talks aloud in natural American English ({var_pov_bed_voice}): Put baking soda in your socks tonight and watch your body start dropping belly fat while you sleep.\nSTATIC LOCKED-OFF FIRST-PERSON OVERHEAD BED POV — STRICTLY ZERO FACE OR HEAD EVER ENTERING FRAME, CAMERA NEVER PANS UP. Starting immediately on frame 1, the left 5-finger hand holds the white crew sock open upright while the right 5-finger hand steadily pours fine white baking soda from the wooden spoon straight down into the open white sock above the folded bath towel and bare feet beside the orange Arm & Hammer Pure Baking Soda box. Causal wrist-to-finger motion, exactly two 5-finger hands, clean dry indoor bedroom smartphone audio, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Put baking soda in your socks tonight and watch your body start dropping belly fat while you sleep."
+    },
+    {
+      "index": 1,
+      "is_zero_face": true,
+      "expected_max_faces": 0,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num} — STRICTLY ZERO FACE OR HEAD IN FRAME!). Keep 100% the EXACT SAME first-person top-down bed POV, exact same {var_pov_bed_skin}, exact same {var_pov_bed_pants}, exact same {var_pov_bed_bedding}, and exact same {var_pov_bed_room} from Reference 1. The orange Arm & Hammer Pure Baking Soda cardboard box and wooden spoon now rest slightly to the upper-right of the bath towel alongside a small clear glass bowl holding fine white baking soda. The foot on the LEFT side of the image is NOW wearing the thick white ribbed cotton sock while the foot on the RIGHT side of the image remains bare on the folded bath towel. Both natural 5-finger hands actively grip and smooth the white sock cuff snugly up around the left-side ankle. Raw ungraded 9:16 24mm smartphone bedroom footage, broad deep focus, strictly ZERO face/head, ZERO captions, ZERO UI.",
+      "end_image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: END-FRAME CONTINUITY EDIT FROM REFERENCE 1 (EXACT SAME first-person top-down bed POV, exact same legs, pants, skin tone, bedding, orange Arm & Hammer box, and static camera, 5 seconds later — STRICTLY ZERO face/head!). The white ribbed cotton sock is now pulled completely and neatly up around the LEFT-side ankle while the RIGHT-side foot stays bare on the towel; both 5-finger hands rest relaxed just above the neatly smoothed white sock cuff. Strictly zero captions, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same offscreen speaker continues in natural American English ({var_pov_bed_voice}): Your soles wake up your deepest drainage points and fat burning hormones overnight. Every woman I treat does this now.\nSTATIC LOCKED-OFF FIRST-PERSON BED POV — STRICTLY ZERO FACE OR HEAD IN FRAME. Starting immediately on frame 1, both natural 5-finger hands pull and smooth the white ribbed cotton sock snugly around the left ankle and foot while the right bare foot rests calmly on the folded towel beside the orange Arm & Hammer box and spoon. Zero zoom, zero cuts, clean bedroom audio, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Your soles wake up your deepest drainage points and fat burning hormones overnight. Every woman I treat does this now."
+    },
+    {
+      "index": 2,
+      "is_cta": true,
+      "is_zero_face": true,
+      "expected_max_faces": 0,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [1],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num} — STRICTLY ZERO FACE OR HEAD IN FRAME!). Keep 100% the EXACT SAME first-person bed POV, exact same {var_pov_bed_skin}, exact same {var_pov_bed_pants}, exact same {var_pov_bed_bedding}, and exact same {var_pov_bed_room} from Reference 1. Both feet now rest comfortably on the folded bath towel (left foot wearing the white ribbed cotton sock, right foot bare beside the small clear bowl and wooden spoon). The left 5-finger hand holds the classic orange rectangular Arm & Hammer Pure Baking Soda box angled cleanly toward the camera above the legs while the right 5-finger hand gestures naturally beside the white-socked ankle. Raw 9:16 24mm smartphone footage, broad deep focus, strictly ZERO face/head, ZERO captions, ZERO UI.",
+      "end_image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: END-FRAME CONTINUITY EDIT FROM REFERENCE 1 (EXACT SAME first-person top-down bed POV, exact same legs, pants, skin tone, bedding, LEFT-side foot in white sock, RIGHT-side foot bare on towel, and static camera, 5 seconds later — STRICTLY ZERO face/head!). The left 5-finger hand holds the crisp orange Arm & Hammer Pure Baking Soda box slightly closer and squarely readable toward the camera lens while the right 5-finger hand finishes a warm open-palm gesture beside the white-socked foot. Strictly zero captions, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same offscreen speaker finishes warmly in natural American English ({var_pov_bed_voice} — pronounce comment yes naturally as normal words, never spell letters): One simple ingredient makes this five times stronger. comment yes below and follow me for the exact recipe.\nSTATIC LOCKED-OFF FIRST-PERSON BED POV — STRICTLY ZERO FACE OR HEAD IN FRAME. Starting immediately on frame 1, the left hand gently tilts and holds the orange Arm & Hammer Pure Baking Soda box clearly in view while the right hand gestures openly above the white-socked foot until the final word completes cleanly. Zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "One simple ingredient makes this five times stronger. comment yes below and follow me for the exact recipe."
+    }
+  ]
+}

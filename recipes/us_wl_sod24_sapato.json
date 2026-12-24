@@ -1,0 +1,60 @@
+{
+  "format_id": "US_WL_SOD24_SAPATO",
+  "title": "US WL Winner SOD24 — Entryway Baking Soda in Walking Shoe (Sodatide)",
+  "language": "en",
+  "product": "Sodatide",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": true,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "wl_woman_41_66",
+    "niche": "US_WL",
+    "country": "US",
+    "geo": "US,CA,BR",
+    "age_restriction": "24+",
+    "cta_mode": "dm_keyword",
+    "cta_keyword": "yes",
+    "source_ref": "05B_SAPATO_FEMININO_50mais_5x_Linfonodos.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO (unique candid 9:16 vertical smartphone frame, slot #{var_slot_num}). Slightly high-angle downward smartphone shot inside {var_entryway}. Captured mid-action is {var_woman_wl_desc}, wearing {var_woman_wl_outfit}, crouching casually on the entryway floor beside {var_shoe_desc} and an open classic orange Arm & Hammer Pure Baking Soda box resting on the floor (both her friendly face and the shoe + orange box clearly visible together). Her right 5-finger hand pinches and sprinkles fine white baking soda powder straight into the open interior of {var_shoe_desc} while she looks warmly up at the camera mid-sentence. Natural makeup-free mature skin texture with honest lines, ordinary anonymous everyday American woman, 24mm smartphone broad deep focus, natural doorway light bloom, neutral raw color pipeline, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The woman in the reference image speaks aloud in natural American English ({var_woman_wl_voice}): Put baking soda inside your shoes every morning and watch your body start dropping weight while you walk.\nStarting immediately on frame 1, she sprinkles white baking soda neatly into the open walking shoe beside the orange Arm & Hammer box using natural causal shoulder-elbow-hand motion while looking warmly up into the lens. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Put baking soda inside your shoes every morning and watch your body start dropping weight while you walk."
+    },
+    {
+      "index": 1,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_woman_wl_short} wearing {var_woman_wl_outfit}, now standing upright in a close natural front-facing smartphone selfie inside the exact same entryway from Reference 1. Her left 5-finger hand holds the orange Arm & Hammer Baking Soda box casually at lower chest height while her right hand gestures naturally mid-sentence as she speaks earnestly into the lens. Natural unretouched skin, 24mm broad deep focus, neutral raw color pipeline, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same woman speaks aloud in natural American English ({var_woman_wl_voice}): Your feet sit right over your biggest fat burning lymph nodes and drainage points. Every woman I treat does this now.\nStarting immediately on frame 1, she speaks earnestly straight into the smartphone camera with authentic facial expressions and natural hand emphasis while holding the orange box comfortably at chest level. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Your feet sit right over your biggest fat burning lymph nodes and drainage points. Every woman I treat does this now."
+    },
+    {
+      "index": 2,
+      "is_cta": true,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [1],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_woman_wl_short} wearing {var_woman_wl_outfit} standing chest-up in the exact same bright entryway from Reference 1. She holds the classic orange Arm & Hammer Pure Baking Soda box upright in her right 5-finger hand and tilts {var_shoe_desc} dusted lightly with white baking soda inside the insole in her left 5-finger hand, smiling warmly straight into the lens mid-sentence. Natural unretouched skin, 24mm broad deep focus, neutral raw color pipeline, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same woman speaks warmly in natural American English ({var_woman_wl_voice} — pronounce comment yes naturally, never spell letters): Women over forty struggling with stubborn waist fat, comment yes and follow me so I can send you the exact recipe.\nStarting immediately on frame 1, holding both the orange Arm & Hammer box and the dusted walking shoe cleanly, she nods warmly and delivers every word straight to the lens. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Women over forty struggling with stubborn waist fat, comment yes and follow me so I can send you the exact recipe."
+    }
+  ]
+}

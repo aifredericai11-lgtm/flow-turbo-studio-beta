@@ -1,0 +1,62 @@
+{
+  "format_id": "DE_WL_DEWL26_MELTPEAK",
+  "title": "DE WL MeltPeak Winner DEWL26 — Overhead POV Haferflocken + Zitrone Warmes Wasser",
+  "language": "de",
+  "product": "MeltPeak",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": false,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "pov_counter_dewl",
+    "niche": "DE_WL",
+    "country": "DE",
+    "geo": "DE,AT,CH,BR",
+    "age_restriction": "24+",
+    "cta_mode": "first_comment",
+    "source_ref": "07B_RECEITA_COPO_Espumando_Switch40_5x.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "is_zero_face": true,
+      "expected_max_faces": 0,
+      "max_allowed_hands": 2,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO — PURE TOP-DOWN OVERHEAD SMARTPHONE POV (slot #{var_slot_num}, STRICTLY ZERO FACE, ZERO HEAD, ZERO BODY IN FRAME!). Top-down 90-degree view of {var_pov_counter_skin} over {var_pov_counter}. Centered sits a clear drinking glass of warm water actively swirling with light milky oat-and-lemon foam; the left 5-finger hand squeezes a fresh halved yellow lemon over the glass rim while the right 5-finger hand tilts a metal teaspoon dropping a heaped scoop of fine ground rolled oats (feine Haferflocken) directly into the warm water. At upper-right rest a clean matte ceramic bowl and glass jar filled with fine German rolled oats (Haferflocken) and a cut lemon half. Realistic skin texture on hands, 24mm smartphone broad deep focus, straight-out-of-camera neutral raw color pipeline, strictly ZERO face, ZERO captions, ZERO UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. Offscreen warm 52-year-old German woman narrator speaks clearly in natural German ({var_woman_wl_voice}): Rühr vor dem Schlafen einen Löffel feine Haferflocken und frischen Zitronensaft in ein Glas warmes Wasser.\nSTATIC TOP-DOWN 90-DEGREE OVERHEAD POV — STRICTLY ZERO FACE ENTERING FRAME. Starting immediately on frame 1, the right hand drops the teaspoon of fine oats into the warm water while the left hand squeezes fresh yellow lemon juice cleanly over the rim causing lively fizzing swirls in the glass. Clean indoor kitchen audio, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Rühr vor dem Schlafen einen Löffel feine Haferflocken und frischen Zitronensaft in ein Glas warmes Wasser."
+    },
+    {
+      "index": 1,
+      "is_zero_face": true,
+      "expected_max_faces": 0,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: OVERHEAD POV CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}, STRICTLY ZERO FACE OR BODY IN FRAME!). Keep 100% the exact same {var_pov_counter_skin}, exact same {var_pov_counter}, clear glass, ceramic bowl, and glass jar of fine German rolled oats from Reference 1. The right 5-finger hand briskly stirs the metal teaspoon inside the glass creating a smooth cloudy oat-lemon vortex while the left 5-finger hand steadies the base of the glass cleanly. Raw ungraded 9:16 24mm smartphone footage, broad deep focus, strictly ZERO face, ZERO captions, ZERO UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same offscreen German woman narrator continues clearly in natural German ({var_woman_wl_voice}): Das legt einen Stoffwechsel-Schalter um, der seit deinen Vierzigern aus war, und eine Zutat macht es fünfmal stärker.\nSTATIC TOP-DOWN OVERHEAD POV — ZERO FACE ENTERING FRAME. Starting immediately on frame 1, the right hand swirls the teaspoon briskly through the creamy warm oat-lemon water while the left hand steadies the glass. Zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Das legt einen Stoffwechsel-Schalter um, der seit deinen Vierzigern aus war, und eine Zutat macht es fünfmal stärker."
+    },
+    {
+      "index": 2,
+      "is_cta": true,
+      "is_zero_face": true,
+      "expected_max_faces": 0,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [1],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text overlays, zero subtitles, zero UI.\n\nMODE: OVERHEAD POV CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}, STRICTLY ZERO FACE OR BODY IN FRAME!). Keep 100% the exact same {var_pov_counter_skin}, exact same {var_pov_counter}, and oat jar + cut lemon at upper-right from Reference 1. Both natural 5-finger hands cradle and present the finished cloudy warm oat-lemon drinking glass cleanly centered over the counter. Raw 9:16 24mm smartphone footage, broad deep focus, strictly ZERO face, ZERO captions, ZERO UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same offscreen German woman narrator finishes warmly in natural German ({var_woman_wl_voice}): Frauen über vierzig aufgepasst: Klick auf den Link in den Kommentaren für die genaue Schritt-für-Schritt-Anleitung.\nSTATIC TOP-DOWN OVERHEAD POV — ZERO FACE ENTERING FRAME. Starting immediately on frame 1, both hands gently cradle and rotate the brimming warm oat-lemon glass centered over the counter until the final German word completes cleanly. Zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Frauen über vierzig aufgepasst: Klick auf den Link in den Kommentaren für die genaue Schritt-für-Schritt-Anleitung."
+    }
+  ]
+}

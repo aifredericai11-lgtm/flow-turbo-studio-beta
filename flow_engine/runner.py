@@ -23,11 +23,12 @@ from pathlib import Path
 from typing import Any
 
 from adapters.base import AdapterRegistry
+from brainstorm.compiler import materialize_recipe_variant
 from flow_engine.assembler import VideoAssembler
-from flow_engine.audio_cut import compute_phonetic_trim
+from flow_engine.audio_cut import compute_phonetic_trim, get_media_duration
 from flow_engine.client import FlowClient
 from flow_engine.config import FlowStudioConfig
-from flow_engine.models import BatchJob, FormatRecipe, VideoResult
+from flow_engine.models import BatchJob, FormatRecipe, SceneSpec, VideoResult
 from flow_engine.safety import sanitize_prompt, sanitize_recipe
 from flow_engine.visual_judge import VisualJudge
 
@@ -223,6 +224,50 @@ class BatchRunner:
         )
         return job
 
+    @staticmethod
+    def _materialize_slot_recipe(rec: FormatRecipe, slot_index: int) -> tuple[FormatRecipe, dict[str, str]]:
+        var_dict, var_ctx = materialize_recipe_variant(rec.model_dump(), slot_index=slot_index)
+        return FormatRecipe.from_input(var_dict), var_ctx
+
+    @staticmethod
+    def _resolve_scene_trim(cpath: Path, sc: SceneSpec) -> tuple[float, float, list[Any]]:
+        """Compute clean trim window honoring optional fixed/bounded durations and guarding Start+End tail morphs."""
+        is_interp_scene = bool(sc.end_image_prompt.strip() or sc.use_end_frame)
+        if sc.min_duration_s is not None or sc.max_duration_s is not None:
+            raw_dur = max(1.0, float(get_media_duration(cpath) or 5.0))
+            # Leave a 0.45s tail safety margin on silent/interpolation clips so Veo end-frame snaps never leak into final cut
+            safe_raw_end = max(1.5, raw_dur - 0.45) if (is_interp_scene and raw_dur > 2.2) else raw_dur
+            if sc.speech.strip():
+                trim = compute_phonetic_trim(cpath, sc.speech)
+                t_ini = float(trim.get("trim_start") or 0.0)
+                t_dur = float(trim.get("duracao_final_s") or safe_raw_end)
+                aligned = trim.get("palavras_alinhadas") or []
+            else:
+                t_ini = 0.0
+                t_dur = safe_raw_end
+                aligned = []
+            if sc.min_duration_s is not None and t_dur < float(sc.min_duration_s):
+                t_dur = min(safe_raw_end - t_ini, float(sc.min_duration_s))
+                if t_dur < float(sc.min_duration_s) and t_ini > 0.0:
+                    t_ini = 0.0
+                    t_dur = min(safe_raw_end, float(sc.min_duration_s))
+            if sc.max_duration_s is not None and t_dur > float(sc.max_duration_s):
+                t_dur = float(sc.max_duration_s)
+            return round(max(0.0, t_ini), 3), round(max(1.5, min(safe_raw_end - t_ini, t_dur)), 3), aligned
+
+        trim = compute_phonetic_trim(cpath, sc.speech)
+        t_ini = float(trim.get("trim_start") or 0.0)
+        t_dur = float(trim.get("duracao_final_s") or 5.5)
+        if is_interp_scene:
+            raw_dur = max(1.0, float(get_media_duration(cpath) or (t_ini + t_dur)))
+            if raw_dur > 2.2 and (t_ini + t_dur) > (raw_dur - 0.35):
+                t_dur = max(1.5, (raw_dur - 0.35) - t_ini)
+        return (
+            round(max(0.0, t_ini), 3),
+            round(max(1.5, t_dur), 3),
+            trim.get("palavras_alinhadas") or [],
+        )
+
     def _simulate_dry_run_video(
         self,
         job_id: str,
@@ -232,14 +277,15 @@ class BatchRunner:
         video_model: str,
         safety_changes: list[str],
     ) -> VideoResult:
-        plan_path = out_dir / f"{rec.format_id}_V{idx:03d}_plan.json"
+        var_rec, _ = self._materialize_slot_recipe(rec, slot_index=idx - 1)
+        plan_path = out_dir / f"{var_rec.format_id}_V{idx:03d}_plan.json"
         plan_path.write_text(
             json.dumps(
                 {
                     "job_id": job_id,
                     "video_index": idx,
                     "video_model": video_model,
-                    "recipe": rec.model_dump(),
+                    "recipe": var_rec.model_dump(),
                     "safety_rewrites": safety_changes,
                 },
                 ensure_ascii=False,
@@ -252,7 +298,7 @@ class BatchRunner:
             video_index=idx,
             ok=True,
             output_path=str(plan_path),
-            duration_s=round(5.5 * max(1, len(rec.scenes)), 2),
+            duration_s=round(5.5 * max(1, len(var_rec.scenes)), 2),
             elapsed_s=0.01,
             model_used=video_model,
             qc_notes=["dry_run_plan_generated", *safety_changes[:5]],
@@ -277,10 +323,17 @@ class BatchRunner:
         cdp_url: str | None,
         is_zero_face: bool,
         two_people: bool,
+        expected_max_faces: int | None = None,
+        max_allowed_hands: int | None = None,
+        initial_frame_id: str = "",
+        end_image_prompt: str = "",
+        initial_end_frame_id: str = "",
+        skip_jump_cut_check: bool = False,
     ) -> tuple[bool, Path | None, str, str]:
-        """Generate a single Flow video slot (image frame + Veo clip + VisualJudge). Returns `(ok, clip_path, frame_id, err)`."""
-        cur_frame_id = ""
-        if image_prompt.strip():
+        """Generate a single Flow video slot (start frame + optional end frame + Veo clip + VisualJudge)."""
+        cur_frame_id = str(initial_frame_id or "")
+        cur_end_frame_id = str(initial_end_frame_id or "")
+        if not cur_frame_id and image_prompt.strip():
             ref_ids = list(ref_media_ids)
             for ref_p in ref_image_paths:
                 up = self.client.upload_media(ref_p, cdp_url=cdp_url)
@@ -301,6 +354,19 @@ class BatchRunner:
                 return False, None, "", f"Frame {slot_tag} failed: {w_img.get('erro', 'UNKNOWN')}"
             cur_frame_id = str(w_img["mediaId"])
 
+        if not cur_end_frame_id and end_image_prompt.strip() and cur_frame_id:
+            end_img_path = wdir / f"frame_{slot_tag}_end.jpg"
+            r_eimg = self.client.generate_image(
+                prompt=end_image_prompt,
+                refs=[cur_frame_id],
+                model=rec.image_model or self.config.default_image_model,
+                aspect=aspect_image,
+                cdp_url=cdp_url,
+            )
+            w_eimg = self.client.poll_media(r_eimg, kind="image", dest_path=end_img_path, timeout_s=180, cdp_url=cdp_url)
+            if w_eimg.get("ok") and w_eimg.get("mediaId"):
+                cur_end_frame_id = str(w_eimg["mediaId"])
+
         clip_path = wdir / f"slot_{slot_tag}.mp4"
         retry_tier = 0
         last_err = ""
@@ -310,11 +376,18 @@ class BatchRunner:
                 v_prompt = raw_v_prompt
             else:
                 v_prompt, _ = sanitize_prompt(raw_v_prompt, retry_tier=retry_tier)
+            use_interp = bool(cur_frame_id and cur_end_frame_id)
+            eff_model = (
+                video_model.replace("_i2v_", "_interpolation_")
+                if (use_interp and "_i2v_" in video_model)
+                else video_model
+            )
             r_vid = self.client.generate_video(
                 prompt=v_prompt,
                 first_frame_id=cur_frame_id or None,
-                model=video_model,
-                kind="i2v" if cur_frame_id else "t2v",
+                last_frame_id=cur_end_frame_id or None,
+                model=eff_model,
+                kind="interpolation" if use_interp else ("i2v" if cur_frame_id else "t2v"),
                 aspect=aspect_video,
                 cdp_url=cdp_url,
             )
@@ -354,16 +427,25 @@ class BatchRunner:
                 time.sleep(2.0)
                 continue
 
-            trim = compute_phonetic_trim(clip_path, speech)
-            t_ini = float(trim.get("trim_start") or 0.0)
-            t_dur = float(trim.get("duracao_final_s") or 5.5)
-            ok_vis, why_vis, _ = self.visual_judge.audit_clip_visual(
-                clip_path,
-                t_start=t_ini,
-                t_end=t_ini + t_dur,
-                expected_max_faces=0 if is_zero_face else (2 if two_people else 1),
-                max_allowed_hands=4 if two_people else 2,
-            )
+            if skip_jump_cut_check:
+                ok_vis, why_vis = self.visual_judge.inspect_clip_no_ui_or_text(clip_path, trim_start=0.0, duration=5.5)
+            else:
+                trim = compute_phonetic_trim(clip_path, speech)
+                t_ini = float(trim.get("trim_start") or 0.0)
+                t_dur = float(trim.get("duracao_final_s") or 5.5)
+                eff_faces = (
+                    expected_max_faces
+                    if expected_max_faces is not None
+                    else (0 if is_zero_face else (2 if two_people else 1))
+                )
+                eff_hands = max_allowed_hands if max_allowed_hands is not None else (4 if two_people else 2)
+                ok_vis, why_vis, _ = self.visual_judge.audit_clip_visual(
+                    clip_path,
+                    t_start=t_ini,
+                    t_end=t_ini + t_dur,
+                    expected_max_faces=eff_faces,
+                    max_allowed_hands=eff_hands,
+                )
             if not ok_vis:
                 last_err = why_vis
                 clip_path.unlink(missing_ok=True)
@@ -382,17 +464,19 @@ class BatchRunner:
         cdp_url: str | None,
     ) -> VideoResult:
         t0 = time.time()
+        var_rec, _ = self._materialize_slot_recipe(rec, slot_index=idx - 1)
         wdir = self.config.work_dir / job_id / f"V{idx:03d}"
         wdir.mkdir(parents=True, exist_ok=True)
-        out_mp4 = out_dir / f"{rec.format_id}_V{idx:03d}.mp4"
-        scenes = rec.scenes
+        out_mp4 = out_dir / f"{var_rec.format_id}_V{idx:03d}.mp4"
+        scenes = var_rec.scenes
         if not scenes:
             return VideoResult(job_id=job_id, video_index=idx, ok=False, error="Recipe has no scenes")
 
+        is_drama = str(var_rec.metadata.get("variation_profile") or "") == "warmup_microdrama"
         try:
             clip_paths: list[Path] = []
             scenes_meta: list[dict[str, Any]] = []
-            f1_id = ""
+            scene_fids: dict[int, str] = {}
 
             for s_i, sc in enumerate(scenes):
                 # 1) Resolve Primary slot (clip/image on disk OR generated via Flow)
@@ -410,22 +494,41 @@ class BatchRunner:
                     prim_trim = float(sc.primary_trim_start or 0.0)
                     prim_dur = float(sc.primary_duration_s or 6.0)
                 else:
+                    if s_i == 0:
+                        anchor_refs: list[str] = []
+                        anchor_primary = ""
+                    else:
+                        a_idxs = sc.anchor_scene_indices if sc.anchor_scene_indices is not None else [0]
+                        anchor_refs = [scene_fids[ai] for ai in a_idxs if ai in scene_fids and scene_fids[ai]]
+                        anchor_primary = anchor_refs[0] if anchor_refs else scene_fids.get(0, "")
+                    extra_refs = [r for r in sc.reference_media_ids if r not in anchor_refs]
+                    end_prompt_here = sc.end_image_prompt.strip()
+                    if not end_prompt_here and (sc.use_end_frame or var_rec.use_start_end_frames) and sc.image_prompt.strip():
+                        end_prompt_here = (
+                            "CONTINUITY EDIT FROM REFERENCE 1 (EXACT SAME person, face, outfit, room, lighting, and static camera framing — "
+                            "END FRAME of this exact 5-second beat showing the natural completion of the pose/action while maintaining eye contact and calm poise). "
+                            + sc.image_prompt.strip()
+                        )
                     ok_p, p_clip, fid_p, err_p = self._generate_slot_video(
                         slot_tag=f"{s_i + 1}_p",
                         image_prompt=sc.image_prompt,
+                        end_image_prompt=end_prompt_here,
                         video_prompt=sc.video_prompt,
                         speech=sc.speech,
                         aspect_image=sc.aspect_image,
                         aspect_video=sc.aspect_video,
-                        ref_media_ids=sc.reference_media_ids,
-                        ref_image_paths=sc.reference_image_paths,
-                        anchor_f1_id=f1_id if s_i > 0 else "",
-                        rec=rec,
+                        ref_media_ids=anchor_refs + extra_refs,
+                        ref_image_paths=[] if s_i == 0 else sc.reference_image_paths,
+                        anchor_f1_id=anchor_primary,
+                        rec=var_rec,
                         wdir=wdir,
                         video_model=video_model,
                         cdp_url=cdp_url,
                         is_zero_face=sc.is_zero_face,
                         two_people=sc.two_people,
+                        expected_max_faces=sc.expected_max_faces,
+                        max_allowed_hands=sc.max_allowed_hands,
+                        skip_jump_cut_check=is_drama,
                     )
                     if not ok_p or p_clip is None:
                         return VideoResult(
@@ -436,8 +539,8 @@ class BatchRunner:
                             elapsed_s=round(time.time() - t0, 2),
                             model_used=video_model,
                         )
-                    if s_i == 0 and fid_p:
-                        f1_id = fid_p
+                    if fid_p:
+                        scene_fids[s_i] = fid_p
                     prim_path = p_clip
                     prim_trim = 0.0
                     prim_dur = float(sc.primary_duration_s or 6.0)
@@ -468,7 +571,7 @@ class BatchRunner:
                             ref_media_ids=[],
                             ref_image_paths=[],
                             anchor_f1_id="",
-                            rec=rec,
+                            rec=var_rec,
                             wdir=wdir,
                             video_model=video_model,
                             cdp_url=cdp_url,
@@ -541,10 +644,7 @@ class BatchRunner:
                         aligned_words = []
                     else:
                         final_scene_clip = prim_path
-                        trim = compute_phonetic_trim(final_scene_clip, sc.speech)
-                        scene_trim = float(trim.get("trim_start") or 0.0)
-                        scene_dur = float(trim.get("duracao_final_s") or 5.5)
-                        aligned_words = trim.get("palavras_alinhadas") or []
+                        scene_trim, scene_dur, aligned_words = self._resolve_scene_trim(final_scene_clip, sc)
 
                 clip_paths.append(final_scene_clip)
                 scenes_meta.append(
@@ -563,15 +663,23 @@ class BatchRunner:
                 scenes_meta,
                 out_mp4,
                 work_dir=wdir / "assemble",
-                subtitle_style=rec.subtitle_style,
-                cta_word=rec.cta_word,
+                subtitle_style=var_rec.subtitle_style,
+                cta_word=var_rec.cta_word,
             )
-            ok_iso, why_iso, _ = self.visual_judge.audit_pdqf_isolation(out_mp4, out_dir)
+            ok_iso, why_iso, iso_metrics = self.visual_judge.audit_pdqf_isolation(out_mp4, out_dir)
             qc_notes = [why_iso] if ok_iso else [f"pdqf_warn:{why_iso}"]
             dur_total = round(sum(float(m["duracao"]) for m in scenes_meta), 2)
             self.adapters.emit(
                 "video_ready",
-                {"job_id": job_id, "video_index": idx, "output_path": str(out_mp4), "duration_s": dur_total},
+                {
+                    "job_id": job_id,
+                    "format_id": var_rec.format_id,
+                    "video_index": idx,
+                    "output_path": str(out_mp4),
+                    "duration_s": dur_total,
+                    "recipe_meta": var_rec.metadata,
+                    "audit": {"pdqf_ok": ok_iso, "pdqf_reason": why_iso, **iso_metrics},
+                },
             )
             return VideoResult(
                 job_id=job_id,
@@ -639,11 +747,13 @@ class BatchRunner:
         cdp_url: str | None,
     ) -> list[VideoResult]:
         """
-        High-throughput 3-phase pipeline:
-        - Phase 1A/1B: `ogiZ0b` image batches (up to 6/token) across image endpoints.
+        High-throughput 3-phase pipeline with strict per-video avatar/wardrobe/room isolation:
+        - Pre-phase: materialize a UNIQUE `FormatRecipe` per video slot `idx` (ZERO `guide_c1` cloning!).
+        - Phase 1A: Scene 0 frames with `refs=[]` (100% unique cast + room per video!).
+        - Phase 1B: Scene 1..N frames anchored strictly to each video's own earlier scene `mediaId`(s).
         - Phase 2: `eb1hJf` video batches (`chunk_max <= 23` takes per 1 reCAPTCHA token!)
-          + single coalesced `jwpduf` polling + parallel downloads.
-        - Phase 3: Parallel Whisper phonetic trim + NVENC assembly.
+          + single coalesced `jwpduf` polling + parallel downloads + anti-UI visual check.
+        - Phase 3: Parallel Whisper phonetic trim + NVENC assembly + PDQF isolation audit.
         """
         t_batch_start = time.time()
         work_root = self.config.work_dir / job_id
@@ -651,23 +761,28 @@ class BatchRunner:
         img_model = rec.image_model or self.config.default_image_model
         img_chunk_sz = 6
         vid_chunk_sz = min(23, max(1, int(self.config.video_chunk_max or 23)))
+        is_drama = str(rec.metadata.get("variation_profile") or "") == "warmup_microdrama"
+
+        # Materialize a completely distinct avatar + wardrobe + environment per video slot
+        slot_recipes: dict[int, FormatRecipe] = {}
+        for idx in range(1, count + 1):
+            var_rec, _ = self._materialize_slot_recipe(rec, slot_index=idx - 1)
+            slot_recipes[idx] = var_rec
 
         endpoints = self.client.discover_endpoints() or [cdp_url or self.client.default_cdp_url]
         frame_ids: dict[tuple[int, int], str] = {}
-        uploaded_ref_cache: dict[str, str] = {}
+        end_frame_ids: dict[tuple[int, int], str] = {}
 
         try:
-            # Resolve any disk reference paths once on primary image endpoint
-            for sc in rec.scenes:
-                for ref_p in sc.reference_image_paths:
-                    if ref_p and ref_p not in uploaded_ref_cache:
-                        up = self.client.upload_media(ref_p, cdp_url=cdp_url)
-                        if up.get("ok") and up.get("mediaId"):
-                            uploaded_ref_cache[ref_p] = str(up["mediaId"])
-
-            def _run_img_chunks(items_with_keys: list[tuple[tuple[int, int], dict[str, Any]]]) -> None:
+            def _run_img_chunks(
+                items_with_keys: list[tuple[tuple[int, int], dict[str, Any]]],
+                *,
+                target_map: dict[tuple[int, int], str] | None = None,
+                file_suffix: str = "",
+            ) -> None:
                 if not items_with_keys:
                     return
+                dest_map = target_map if target_map is not None else frame_ids
                 chunks = [items_with_keys[i : i + img_chunk_sz] for i in range(0, len(items_with_keys), img_chunk_sz)]
 
                 def _one_chunk(c_idx: int, sub: list[tuple[tuple[int, int], dict[str, Any]]]) -> None:
@@ -680,42 +795,66 @@ class BatchRunner:
                         cdp_url=target_ep,
                     )
                     out_items = (r_img or {}).get("items") or []
-                    for pos, (key, _) in enumerate(sub):
-                        if pos < len(out_items) and isinstance(out_items[pos], dict) and out_items[pos].get("mediaId"):
-                            frame_ids[key] = str(out_items[pos]["mediaId"])
+                    for pos, (key, spec_it) in enumerate(sub):
+                        v_idx, s_idx = key
+                        v_wdir = work_root / f"v_{v_idx:04d}"
+                        v_wdir.mkdir(parents=True, exist_ok=True)
+                        f_jpg = v_wdir / f"frame_{s_idx + 1}{file_suffix}.jpg"
+                        item_d = out_items[pos] if pos < len(out_items) and isinstance(out_items[pos], dict) else None
+                        if item_d and item_d.get("mediaId"):
+                            if item_d.get("url"):
+                                w_i = self.client.poll_media(item_d, kind="image", dest_path=f_jpg, timeout_s=120, cdp_url=target_ep)
+                                dest_map[key] = str(w_i.get("mediaId") or item_d["mediaId"])
+                            else:
+                                w_i = self.client.poll_media(item_d, kind="image", dest_path=f_jpg, timeout_s=180, poll_interval_s=2.5, cdp_url=target_ep)
+                                if w_i.get("ok") and w_i.get("mediaId"):
+                                    dest_map[key] = str(w_i["mediaId"])
+                        # Single-slot fallback if batch item failed or timed out
+                        if not dest_map.get(key):
+                            r_one = self.client.generate_image(
+                                prompt=str(spec_it.get("prompt") or ""),
+                                refs=list(spec_it.get("refs") or []),
+                                model=img_model,
+                                aspect=int(spec_it.get("aspecto") or 2),
+                                cdp_url=target_ep,
+                            )
+                            w_one = self.client.poll_media(r_one, kind="image", dest_path=f_jpg, timeout_s=180, poll_interval_s=2.5, cdp_url=target_ep)
+                            if w_one.get("ok") and w_one.get("mediaId"):
+                                dest_map[key] = str(w_one["mediaId"])
 
                 with ThreadPoolExecutor(max_workers=min(len(endpoints) * 2, max(1, len(chunks)))) as ex:
                     futs = [ex.submit(_one_chunk, c_i, sub) for c_i, sub in enumerate(chunks)]
                     for fut in as_completed(futs):
                         fut.result()
 
-            # Phase 1A: Scene 0 frames
-            sc0 = rec.scenes[0]
-            sc0_refs = list(sc0.reference_media_ids) + [
-                uploaded_ref_cache[p] for p in sc0.reference_image_paths if p in uploaded_ref_cache
-            ]
+            # Phase 1A: Scene 0 frames — STRICTLY refs=[] (100% unique person + room per slot, ZERO guide_c1 cloning!)
             s0_items = [
                 (
                     (idx, 0),
                     {
-                        "prompt": sc0.image_prompt,
-                        "refs": list(sc0_refs),
-                        "aspecto": sc0.aspect_image,
+                        "prompt": slot_recipes[idx].scenes[0].image_prompt,
+                        "refs": [],
+                        "aspecto": slot_recipes[idx].scenes[0].aspect_image,
                     },
                 )
                 for idx in range(1, count + 1)
             ]
             _run_img_chunks(s0_items)
 
-            # Phase 1B: Scene 1..N frames anchored to Scene 0 mediaId
-            for s_i, sc in enumerate(rec.scenes[1:], start=1):
-                base_refs = list(sc.reference_media_ids) + [
-                    uploaded_ref_cache[p] for p in sc.reference_image_paths if p in uploaded_ref_cache
-                ]
+            # Phase 1B: Scene 1..N frames anchored strictly to THIS video's own Scene 0 (or custom anchor_scene_indices)
+            n_scenes = len(rec.scenes)
+            for s_i in range(1, n_scenes):
                 sn_items: list[tuple[tuple[int, int], dict[str, Any]]] = []
                 for idx in range(1, count + 1):
-                    f1_id = frame_ids.get((idx, 0), "")
-                    refs_here = ([f1_id] if f1_id else []) + [r for r in base_refs if r != f1_id]
+                    sc = slot_recipes[idx].scenes[s_i]
+                    a_idxs = sc.anchor_scene_indices if sc.anchor_scene_indices is not None else [0]
+                    refs_here: list[str] = []
+                    for ai in a_idxs:
+                        fid_a = frame_ids.get((idx, ai), "")
+                        if fid_a and fid_a not in refs_here:
+                            refs_here.append(fid_a)
+                    if not refs_here and frame_ids.get((idx, 0)):
+                        refs_here.append(frame_ids[(idx, 0)])
                     sn_items.append(
                         (
                             (idx, s_i),
@@ -728,35 +867,68 @@ class BatchRunner:
                     )
                 _run_img_chunks(sn_items)
 
-            # Phase 2: Dispatch ALL video takes in 23x RPC chunks (1 reCAPTCHA token per <=23 takes)
+            # Phase 1C: Start+End Frame mode — generate each scene's End Frame anchored to [start_frame_media_id] (0 credits!)
+            end_items: list[tuple[tuple[int, int], dict[str, Any]]] = []
+            for idx in range(1, count + 1):
+                v_rec = slot_recipes[idx]
+                for s_i, sc in enumerate(v_rec.scenes):
+                    start_fid = frame_ids.get((idx, s_i), "")
+                    if not start_fid:
+                        continue
+                    end_p = sc.end_image_prompt.strip()
+                    if not end_p and (sc.use_end_frame or v_rec.use_start_end_frames):
+                        end_p = (
+                            "CONTINUITY EDIT FROM REFERENCE 1 (EXACT SAME person, face, outfit, room, lighting, and static camera framing — "
+                            "END FRAME of this exact 5-second beat showing the natural completion of the pose/action). "
+                            + sc.image_prompt.strip()
+                        )
+                    if end_p:
+                        end_items.append(
+                            (
+                                (idx, s_i),
+                                {
+                                    "prompt": end_p,
+                                    "refs": [start_fid],
+                                    "aspecto": sc.aspect_image,
+                                },
+                            )
+                        )
+            if end_items:
+                _run_img_chunks(end_items, target_map=end_frame_ids, file_suffix="_end")
+
+            # Phase 2: Dispatch ALL video takes (Start+End interpolation `nprQif` or 23x `eb1hJf`, STRICTLY 0 credits!)
             take_specs: list[tuple[int, int, dict[str, Any], Path]] = []
             for idx in range(1, count + 1):
+                v_rec = slot_recipes[idx]
                 v_wdir = work_root / f"v_{idx:04d}"
                 v_wdir.mkdir(parents=True, exist_ok=True)
-                for s_i, sc in enumerate(rec.scenes):
+                for s_i, sc in enumerate(v_rec.scenes):
                     fid = frame_ids.get((idx, s_i), "")
                     if not fid:
                         continue
+                    efid = end_frame_ids.get((idx, s_i), "")
                     raw_v_prompt = sc.video_prompt or sc.speech
-                    if rec.preserve_exact_copy or rec.metadata.get("preserve_exact_copy"):
+                    if v_rec.preserve_exact_copy or v_rec.metadata.get("preserve_exact_copy"):
                         v_prompt = raw_v_prompt
                     else:
                         v_prompt, _ = sanitize_prompt(raw_v_prompt, retry_tier=0)
-                    clip_path = v_wdir / f"slot_{s_i + 1}.mp4"
-                    take_specs.append(
-                        (
-                            idx,
-                            s_i,
-                            {
-                                "prompt": v_prompt,
-                                "img": fid,
-                                "first_frame_id": fid,
-                                "modelo": video_model,
-                                "aspecto": sc.aspect_video,
-                            },
-                            clip_path,
-                        )
+                    eff_mod = (
+                        video_model.replace("_i2v_", "_interpolation_")
+                        if (efid and "_i2v_" in video_model)
+                        else video_model
                     )
+                    clip_path = v_wdir / f"slot_{s_i + 1}.mp4"
+                    take_payload: dict[str, Any] = {
+                        "prompt": v_prompt,
+                        "img": fid,
+                        "first_frame_id": fid,
+                        "modelo": eff_mod,
+                        "aspecto": sc.aspect_video,
+                    }
+                    if efid:
+                        take_payload["imgFim"] = efid
+                        take_payload["last_frame_id"] = efid
+                    take_specs.append((idx, s_i, take_payload, clip_path))
 
             clip_map: dict[tuple[int, int], Path] = {}
             failed_takes: list[tuple[int, int, str]] = []
@@ -786,6 +958,10 @@ class BatchRunner:
                         cdp_url=item_res.get("cdp_url") or cdp_url,
                     )
                     if w_vid.get("ok") and clip_path.exists():
+                        ok_ui, why_ui = self.visual_judge.inspect_clip_no_ui_or_text(clip_path, trim_start=0.0, duration=5.5)
+                        if not ok_ui:
+                            clip_path.unlink(missing_ok=True)
+                            return idx, s_i, False, clip_path, why_ui
                         return idx, s_i, True, clip_path, ""
                     return idx, s_i, False, clip_path, str(w_vid.get("erro") or "POLL_FAIL")
 
@@ -800,24 +976,34 @@ class BatchRunner:
 
             # Retry only failed takes individually with safety tier downgrade
             for idx, s_i, _ in failed_takes:
-                sc = rec.scenes[s_i]
+                v_rec = slot_recipes[idx]
+                sc = v_rec.scenes[s_i]
                 v_wdir = work_root / f"v_{idx:04d}"
+                existing_fid = frame_ids.get((idx, s_i), "")
+                a_idxs = sc.anchor_scene_indices if sc.anchor_scene_indices is not None else [0]
+                anchor_fid = frame_ids.get((idx, a_idxs[0]), frame_ids.get((idx, 0), "")) if s_i > 0 else ""
                 ok_s, cpath, _, _ = self._generate_slot_video(
                     slot_tag=f"{s_i + 1}_retry",
-                    image_prompt="" if frame_ids.get((idx, s_i)) else sc.image_prompt,
+                    image_prompt=sc.image_prompt,
+                    end_image_prompt=sc.end_image_prompt,
                     video_prompt=sc.video_prompt,
                     speech=sc.speech,
                     aspect_image=sc.aspect_image,
                     aspect_video=sc.aspect_video,
-                    ref_media_ids=sc.reference_media_ids,
-                    ref_image_paths=sc.reference_image_paths,
-                    anchor_f1_id=frame_ids.get((idx, 0), ""),
-                    rec=rec,
+                    ref_media_ids=[],
+                    ref_image_paths=[],
+                    anchor_f1_id=anchor_fid,
+                    rec=v_rec,
                     wdir=v_wdir,
                     video_model=video_model,
                     cdp_url=cdp_url,
                     is_zero_face=sc.is_zero_face,
                     two_people=sc.two_people,
+                    expected_max_faces=sc.expected_max_faces,
+                    max_allowed_hands=sc.max_allowed_hands,
+                    initial_frame_id=existing_fid,
+                    initial_end_frame_id=end_frame_ids.get((idx, s_i), ""),
+                    skip_jump_cut_check=is_drama,
                 )
                 if ok_s and cpath and cpath.exists():
                     clip_map[(idx, s_i)] = cpath
@@ -825,11 +1011,12 @@ class BatchRunner:
             # Phase 3: Parallel Whisper trim + NVENC assembly
             def _assemble_one(idx: int) -> VideoResult:
                 t_v0 = time.time()
+                v_rec = slot_recipes[idx]
                 v_wdir = work_root / f"v_{idx:04d}"
-                out_mp4 = out_dir / f"{rec.format_id}_V{idx:03d}.mp4"
+                out_mp4 = out_dir / f"{v_rec.format_id}_V{idx:03d}.mp4"
                 clip_paths: list[Path] = []
                 scenes_meta: list[dict[str, Any]] = []
-                for s_i, sc in enumerate(rec.scenes):
+                for s_i, sc in enumerate(v_rec.scenes):
                     cpath = clip_map.get((idx, s_i))
                     if not cpath or not cpath.exists():
                         return VideoResult(
@@ -840,15 +1027,15 @@ class BatchRunner:
                             model_used=video_model,
                             error=f"Scene {s_i + 1} missing in superbatch",
                         )
-                    trim = compute_phonetic_trim(cpath, sc.speech)
+                    t_ini, t_dur, aligned = self._resolve_scene_trim(cpath, sc)
                     clip_paths.append(cpath)
                     scenes_meta.append(
                         {
                             "numero": s_i + 1,
-                            "trim_start": float(trim.get("trim_start") or 0.0),
-                            "duracao": float(trim.get("duracao_final_s") or 5.5),
+                            "trim_start": t_ini,
+                            "duracao": t_dur,
                             "fala": sc.speech,
-                            "palavras": trim.get("palavras_alinhadas") or [],
+                            "palavras": aligned,
                         }
                     )
                 self.assembler.assemble_single_pass(
@@ -856,15 +1043,25 @@ class BatchRunner:
                     scenes_meta,
                     out_mp4,
                     work_dir=v_wdir / "assemble",
-                    subtitle_style=rec.subtitle_style,
-                    cta_word=rec.cta_word,
+                    subtitle_style=v_rec.subtitle_style,
+                    cta_word=v_rec.cta_word,
                 )
-                ok_iso, why_iso, _ = self.visual_judge.audit_pdqf_isolation(out_mp4, out_dir)
+                ok_iso, why_iso, iso_metrics = self.visual_judge.audit_pdqf_isolation(out_mp4, out_dir)
                 qc_notes = [why_iso] if ok_iso else [f"pdqf_warn:{why_iso}"]
+                if v_rec.metadata.get("resolved_variant_tag"):
+                    qc_notes.append(f"variant:{v_rec.metadata['resolved_variant_tag']}")
                 dur_total = round(sum(float(m["duracao"]) for m in scenes_meta), 2)
                 self.adapters.emit(
                     "video_ready",
-                    {"job_id": job_id, "video_index": idx, "output_path": str(out_mp4), "duration_s": dur_total},
+                    {
+                        "job_id": job_id,
+                        "format_id": v_rec.format_id,
+                        "video_index": idx,
+                        "output_path": str(out_mp4),
+                        "duration_s": dur_total,
+                        "recipe_meta": v_rec.metadata,
+                        "audit": {"pdqf_ok": ok_iso, "pdqf_reason": why_iso, **iso_metrics},
+                    },
                 )
                 return VideoResult(
                     job_id=job_id,

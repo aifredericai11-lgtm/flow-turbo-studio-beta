@@ -302,7 +302,8 @@ Style: Seta,Anton,20,{box_ass},{box_ass},&H00000000,&H00000000,0,0,0,0,100,100,0
                         ]
                         events.append(f"Dialogue: 1,{_fmt_ass_time(t0)},{_fmt_ass_time(t1)},{style_name},,0,0,0,,{' '.join(parts)}")
 
-            show_cta = bool(cta_word) and (only_cta or est != "sem_legenda_sem_cta")
+            no_cta_styles = ("sem_legenda", "nenhuma", "none", "off", "sem_legenda_sem_cta")
+            show_cta = bool(cta_word) and (only_cta or est not in no_cta_styles)
             if idx_c == len(scenes) - 1 and show_cta:
                 cta_t0 = max(t_cursor, t_cursor + dur_c - 4.0)
                 cta_t1 = t_cursor + dur_c
@@ -421,15 +422,24 @@ Style: Seta,Anton,20,{box_ass},{box_ass},&H00000000,&H00000000,0,0,0,0,100,100,0
         cor_balao = paleta_cta[sum(ord(ch) for ch in out.stem) % len(paleta_cta)]
         cor_ativa = "#22C55E" if cor_balao != "#22C55E" else "#FF7A00"
 
-        ass_str = self.generate_ass_subtitles(
-            scenes_meta,
-            style=subtitle_style,
-            cta_word=cta_word,
-            active_color_hex=cor_ativa,
-            cta_box_hex=cor_balao,
-        )
-        ass_file = wdir / f"{out.stem}.ass"
-        ass_file.write_text(ass_str, encoding="utf-8")
+        est_norm = (subtitle_style or "none").strip().lower()
+        burn_ass = est_norm not in ("sem_legenda", "nenhuma", "none", "off", "sem_legenda_sem_cta")
+        ass_filter = ""
+        if burn_ass:
+            ass_str = self.generate_ass_subtitles(
+                scenes_meta,
+                style=subtitle_style,
+                cta_word=cta_word,
+                active_color_hex=cor_ativa,
+                cta_box_hex=cor_balao,
+            )
+            ass_file = wdir / f"{out.stem}.ass"
+            ass_file.write_text(ass_str, encoding="utf-8")
+            fonts_dir = self.config.fonts_dir
+            ass_filter = f"ass={ass_file.name}"
+            if fonts_dir.is_dir():
+                fonts_rel = os.path.relpath(fonts_dir, wdir).replace("\\", "/")
+                ass_filter += f":fontsdir={fonts_rel}"
 
         inputs_cmd: list[str] = []
         filter_parts: list[str] = []
@@ -451,18 +461,14 @@ Style: Seta,Anton,20,{box_ass},{box_ass},&H00000000,&H00000000,0,0,0,0,100,100,0
             concat_streams.append(f"[v{idx}][a{idx}]")
 
         n_c = len(clips)
-        noise_filter = ",noise=alls=2:allf=t+u" if apply_sensor_entropy else ""
-        fonts_dir = self.config.fonts_dir
-        ass_filter = f"ass={ass_file.name}"
-        if fonts_dir.is_dir():
-            fonts_rel = os.path.relpath(fonts_dir, wdir).replace("\\", "/")
-            ass_filter += f":fontsdir={fonts_rel}"
+        v_chain_items = [x for x in (ass_filter, "noise=alls=2:allf=t+u" if apply_sensor_entropy else "") if x]
+        v_post = ",".join(v_chain_items) if v_chain_items else "null"
 
         fcomplex = (
             "".join(filter_parts)
             + "".join(concat_streams)
             + f"concat=n={n_c}:v=1:a=1[vc][ac];"
-            + f"[vc]{ass_filter}{noise_filter}[vout];"
+            + f"[vc]{v_post}[vout];"
             + "[ac]volume=2.0dB,alimiter=limit=0.96[aout]"
         )
 
@@ -487,6 +493,8 @@ Style: Seta,Anton,20,{box_ass},{box_ass},&H00000000,&H00000000,0,0,0,0,100,100,0
             "128k",
             "-map_metadata",
             "-1",
+            "-fflags",
+            "+bitexact",
             "-movflags",
             "+faststart",
             str(out.resolve()),
@@ -521,6 +529,8 @@ Style: Seta,Anton,20,{box_ass},{box_ass},&H00000000,&H00000000,0,0,0,0,100,100,0
                 "128k",
                 "-map_metadata",
                 "-1",
+                "-fflags",
+                "+bitexact",
                 "-movflags",
                 "+faststart",
                 str(out.resolve()),

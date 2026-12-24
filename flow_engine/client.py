@@ -68,6 +68,7 @@ class FlowEndpointState:
         self.role: str = ""
         self.supports_video_lp: bool | None = None
         self.supports_video_checked_ts: float = 0.0
+        self.model_costs_cache: dict[str, dict[str, Any]] = {}
         self.creditos_cache: int | None = None
         self.consecutive_incomum: int = 0
         self.consecutive_video_incomum: int = 0
@@ -915,6 +916,10 @@ class FlowClient:
                     pass
             # Capability auto-discovery via catalogo(): non-Ultra accounts have costs["3"] == null on low_priority
             v_models = res.get("videoModels") or []
+            for m in v_models:
+                m_key = str(m.get("key") or "").strip()
+                if m_key:
+                    ep.model_costs_cache[m_key] = dict(m.get("costs") or {})
             lp_models = [
                 m
                 for m in v_models
@@ -930,7 +935,33 @@ class FlowClient:
                 ep.supports_video_lp = supports_lp
                 ep.supports_video_checked_ts = time.time()
             res["supports_video_lp"] = ep.supports_video_lp
+            res["supports_interpolation_lp"] = self.is_model_zero_credit("veo_3_1_interpolation_lite_low_priority", u, probe_if_missing=False)
         return res if isinstance(res, dict) else {"ok": False, "cdp_url": u, "erro": "STATUS_FAILED"}
+
+    def is_model_zero_credit(self, model_key: str, cdp_url: str | None = None, *, probe_if_missing: bool = True) -> bool:
+        """Verify via live `catalogo()` that `model_key` has `costs['3'] == 0` (0 credits)."""
+        u = self._norm_cdp(cdp_url, self.default_cdp_url)
+        ep = self._get_ep(u)
+        if probe_if_missing and model_key not in ep.model_costs_cache:
+            try:
+                self.get_account_status(u)
+            except Exception:
+                pass
+        costs = ep.model_costs_cache.get(model_key)
+        if costs is None:
+            return False
+        c3 = costs.get("3", costs.get(3))
+        return c3 == 0
+
+    def assert_zero_credit_model(self, model_key: str, cdp_url: str | None = None, *, allow_paid: bool = False) -> None:
+        """Hard pre-flight zero-credit guard: refuses to dispatch paid video models."""
+        if allow_paid:
+            return
+        if "low_priority" not in str(model_key or ""):
+            raise RuntimeError(f"PAID_MODEL_BLOCKED_ZERO_CREDIT_GUARD: '{model_key}' is not a 0-credit low_priority model")
+        u = self._norm_cdp(cdp_url, self.default_cdp_url)
+        if not self.is_model_zero_credit(model_key, u, probe_if_missing=True):
+            raise RuntimeError(f"PAID_MODEL_BLOCKED_ZERO_CREDIT_GUARD: catalogo() did not confirm costs['3']==0 for '{model_key}' on {u}")
 
     def health(self) -> dict[str, Any]:
         """Return non-blocking overview of discovered endpoints without failing when offline."""
@@ -1256,16 +1287,23 @@ class FlowClient:
         lf_local = self._ensure_ref_on_endpoint(last_frame_id, u) if last_frame_id else None
         refs_local = [self._ensure_ref_on_endpoint(r, u) for r in (refs or []) if r]
 
-        if kind == "i2v" and not ff_local:
+        if ff_local and lf_local:
+            kind = "interpolation"
+            refs_local = []
+        elif kind == "i2v" and not ff_local:
             kind = "r2v" if refs_local else "t2v"
 
-        if kind == "t2v":
+        if kind == "interpolation":
+            mod_list = [model_req.replace("_i2v_", "_interpolation_"), "veo_3_1_interpolation_lite_low_priority"]
+        elif kind == "t2v":
             mod_list = [model_req.replace("_i2v_", "_t2v_"), "veo_3_1_t2v_lite_low_priority"]
         elif kind == "r2v":
             mod_list = [model_req.replace("_i2v_", "_r2v_"), "veo_3_1_r2v_lite_low_priority"]
         else:
             mod_list = [model_req]
         mod_list = list(dict.fromkeys(mod_list))
+        if not require_omni:
+            self.assert_zero_credit_model(mod_list[0], u, allow_paid=False)
 
         res: Any = None
         for att in range(5):
@@ -1379,11 +1417,22 @@ class FlowClient:
             hint_ids = [str(it.get("img") or it.get("first_frame_id") or "") for it in sub if (it.get("img") or it.get("first_frame_id"))]
             u = self._resolve_effective_cdp(target_u, owner_hint_ids=hint_ids, for_video_lp=is_lp)
             sub_local = []
+            checked_models: set[str] = set()
             for it in sub:
                 it_c = dict(it)
                 raw_img = it_c.get("img") or it_c.get("first_frame_id")
+                raw_fim = it_c.get("imgFim") or it_c.get("last_frame_id")
                 if raw_img:
                     it_c["img"] = self._ensure_ref_on_endpoint(str(raw_img), u)
+                if raw_fim:
+                    it_c["imgFim"] = self._ensure_ref_on_endpoint(str(raw_fim), u)
+                eff_mod = str(it_c.get("modelo") or model_req)
+                if it_c.get("img") and it_c.get("imgFim") and "_i2v_" in eff_mod:
+                    eff_mod = eff_mod.replace("_i2v_", "_interpolation_")
+                it_c["modelo"] = eff_mod
+                if eff_mod not in checked_models:
+                    self.assert_zero_credit_model(eff_mod, u, allow_paid=False)
+                    checked_models.add(eff_mod)
                 sub_local.append(it_c)
 
             res: Any = None
@@ -1397,7 +1446,8 @@ class FlowClient:
                         const batchIn = itens.map(it => ({
                             prompt: it.prompt,
                             img: it.img || it.first_frame_id,
-                            refs: it.refs || [],
+                            imgFim: it.imgFim || it.last_frame_id || undefined,
+                            refs: (it.imgFim || it.last_frame_id) ? [] : (it.refs || []),
                             modelo: it.modelo || modelo,
                             aspecto: it.aspecto || aspecto || 1,
                         }));
@@ -1405,7 +1455,7 @@ class FlowClient:
                     }""",
                     {"itens": sub_local, "aspecto": aspect, "modelo": model_req, "chunkSz": chunk_sz},
                     cdp_url=u,
-                    timeout_s=180.0,
+                    timeout_s=240.0,
                 )
                 if isinstance(res, dict) and res.get("ok"):
                     ep_ok = self._get_ep(u)

@@ -1,0 +1,62 @@
+{
+  "format_id": "DE_ED_NAT56_149K",
+  "title": "DE ED 149k — Bett Eispack Paar + Allein Kueche Honig/Natron Drink (NatronPrime)",
+  "language": "de",
+  "product": "NatronPrime",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": true,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "ed_couple_149k",
+    "niche": "DE_ED",
+    "country": "DE",
+    "geo": "DE,AT,CH,BR",
+    "age_restriction": "24+",
+    "cta_mode": "first_comment",
+    "source_ref": "149mil-views_1881170803112517.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "two_people": true,
+      "expected_max_faces": 2,
+      "max_allowed_hands": 4,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO (unique candid 9:16 vertical smartphone frame, slot #{var_slot_num}). Set inside {var_bedroom}. FOREGROUND LEFT ON BED (100% MODESTLY CLOTHED LOCK): {var_woman_ed_desc}, wearing {var_woman_ed_loungewear}, sits casually leaning back against bedroom pillows with a soft blue reusable cold gel ice pack resting cleanly on top of her fabric-covered knee, glancing back over her shoulder toward the open doorway on the right with a warm playful amused smile mid-sentence. BACKGROUND RIGHT IN OPEN DOORWAY (100% FULLY CLOTHED TORSO): Standing relaxed in the bright sunlit doorway behind the bed is {var_man_desc}, wearing {var_man_outfit}, smiling back warmly with a confident grin (keep his face, head/hair, beard, skin tone, and shirt 100% crisp for Scenes 2 and 3). Realistic low-amplitude everyday skin variation, zero makeup, zero beauty filter, ordinary anonymous everyday German/European people, not resembling any celebrity. 24mm smartphone broad deep focus, natural daylight bloom, straight-out-of-camera neutral white balance, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen.\nSeconds 0.0-3.4: the modestly clothed woman seated on the bed with the blue gel ice pack resting on her fabric-covered knee looks back toward the doorway with a playful amused smile and says clearly in natural German ({var_woman_ed_voice}): Warte, was hast du in das warme Wasser getan? Meine Beine zittern noch.\nSeconds 3.5-5.9: the fully clothed man standing in the doorway smiles warmly with a friendly confident grin and replies clearly in natural German ({var_man_voice}): Soll ich es heute Abend wieder machen?\nStatic locked-off 24mm smartphone camera, zero zoom, zero cuts, clean bedroom microphone acoustics, spoken voices only, zero music, zero captions, zero UI.",
+      "speech": "Warte, was hast du in das warme Wasser getan? Meine Beine zittern noch. Soll ich es heute Abend wieder machen?"
+    },
+    {
+      "index": 1,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: SOLO 1-PERSON KITCHEN CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_man_short} wearing {var_man_outfit} from Reference 1, now ALONE standing at the kitchen counter inside {var_kitchen} (STRICTLY ZERO woman in frame). Front-facing smartphone shot (~70cm) showing his chest-up and a rustic wooden cutting board on the counter: his right 5-finger hand tilts a clear glass jar pouring golden raw honey smoothly into a clear drinking glass of warm water, beside a small white ceramic bowl of grated fresh ginger, black peppercorns, a small heap of white Natron baking soda, halved yellow lemons, and a matte mug. Natural unretouched skin texture, 24mm smartphone broad deep focus, neutral raw color pipeline, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The man in the reference image speaks aloud in natural German ({var_man_voice}): Natron, roher Honig, geriebener Ingwer und schwarzer Pfeffer. Reine natürliche Durchblutung ganz ohne Pillen.\nStarting immediately on frame 1, he pours golden raw honey from the glass jar into the glass of warm water on the wooden cutting board, sets the jar down, and begins stirring with a metal teaspoon using causal shoulder-elbow-wrist-finger biomechanics while speaking directly into the lens. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Natron, roher Honig, geriebener Ingwer und schwarzer Pfeffer. Reine natürliche Durchblutung ganz ohne Pillen."
+    },
+    {
+      "index": 2,
+      "is_cta": true,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [1],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: SOLO 1-PERSON KITCHEN CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_man_short} wearing {var_man_outfit} in the EXACT SAME kitchen and rustic wooden cutting board from Reference 1 (STRICTLY ZERO second person in frame). On the board sit the cloudy stirred glass of warm honey-ginger-Natron water with a metal spoon inside, honey jar, ginger bowl, black peppercorns, white Natron, and halved lemons. His right 5-finger hand stirs the warm glass briskly while looking straight into the smartphone lens with a relaxed confident smile mid-sentence. Natural unretouched skin, 24mm broad deep focus, neutral raw color pipeline, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same man speaks aloud in natural German ({var_man_voice}): Zehn Sekunden vor dem Schlafen umrühren. Klick auf den Link in den Kommentaren für die genauen Schritte.\nStarting immediately on frame 1, he gives the cloudy warm glass a crisp stir with the spoon, raises the glass slightly toward the lens with a confident warm nod, and completes every German word cleanly. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Zehn Sekunden vor dem Schlafen umrühren. Klick auf den Link in den Kommentaren für die genauen Schritte."
+    }
+  ]
+}

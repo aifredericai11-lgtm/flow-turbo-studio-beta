@@ -177,6 +177,7 @@ def hardware_summary() -> dict[str, object]:
         "arch": arch,
         "cpu_threads": threads,
         "video_encoder": enc,
+        "nvenc": enc == "h264_nvenc",
         "ffmpeg_bin": FFMPEG_BIN,
         "ffmpeg_available": ffmpeg_ok,
         "ffprobe_available": ffprobe_ok,
@@ -240,13 +241,36 @@ def launch_persistent_chrome(
     port: int = 9225,
     slot: int = 1,
     start_url: str = "https://flow.google.com/",
+    profile_dir_override: str | Path | None = None,
 ) -> bool:
     """Launch a persistent Chrome instance with CDP and the Flow Studio Kit RPC extension."""
     if is_cdp_alive(port):
         return True
 
     exe = find_chrome_binary()
-    profile_dir = profile_dir_for_slot(slot=slot)
+    profile_dir: Path | None = Path(profile_dir_override) if profile_dir_override else None
+    effective_url = start_url
+    if profile_dir is None and config.accounts_config_path.is_file():
+        try:
+            import json as _json
+
+            reg_raw = _json.loads(config.accounts_config_path.read_text(encoding="utf-8-sig"))
+            for acc in (reg_raw.get("accounts") or reg_raw.get("contas") or []):
+                if not acc.get("active", acc.get("ativa", True)):
+                    continue
+                acc_port = int(acc.get("port") or acc.get("porta") or 0)
+                acc_slot = int(acc.get("slot") or 0)
+                if acc_port == port or acc_slot == slot:
+                    if acc.get("profile_dir"):
+                        profile_dir = Path(str(acc["profile_dir"]))
+                    if acc.get("project_url") and start_url == "https://flow.google.com/":
+                        effective_url = str(acc["project_url"])
+                    break
+        except Exception:
+            pass
+    if profile_dir is None:
+        profile_dir = profile_dir_for_slot(slot=slot)
+    profile_dir.mkdir(parents=True, exist_ok=True)
     ext_str = str(config.extension_dir.resolve())
     args = [
         exe,
@@ -258,7 +282,7 @@ def launch_persistent_chrome(
         "--no-first-run",
         "--no-default-browser-check",
         "--window-size=1440,900",
-        start_url,
+        effective_url,
     ]
     if IS_WIN:
         flags = getattr(subprocess, "DETACHED_PROCESS", 0x00000008) | getattr(

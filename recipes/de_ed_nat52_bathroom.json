@@ -1,0 +1,50 @@
+{
+  "format_id": "DE_ED_NAT52_BATHROOM",
+  "title": "DE ED Badezimmer Demo — Junge Frau Bekleidet + Natron Packung (NatronPrime)",
+  "language": "de",
+  "product": "NatronPrime",
+  "cta_word": "",
+  "subtitle_style": "none",
+  "video_model": "veo_3_1_i2v_lite_low_priority",
+  "image_model": "BELUGA",
+  "has_person": true,
+  "use_start_end_frames": true,
+  "preserve_exact_copy": true,
+  "metadata": {
+    "variation_profile": "ed_female_22_34",
+    "niche": "DE_ED",
+    "country": "DE",
+    "geo": "DE,AT,CH,BR",
+    "age_restriction": "24+",
+    "cta_mode": "first_comment",
+    "source_ref": "rid_2386002968919432.mp4",
+    "zero_subtitles": true,
+    "unique_per_video": true
+  },
+  "scenes": [
+    {
+      "index": 0,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: GENERATE_FROM_ZERO (unique candid 9:16 vertical smartphone frame, slot #{var_slot_num}). Slightly high-angle frontal vertical smartphone shot inside {var_bathroom}. Centered in the bright European bathroom is {var_woman_ed_desc}, wearing {var_woman_ed_casual} (100% fully covered legs in full-length pants/jeans, zero bare thighs, zero cleavage), seated comfortably on a low bath mat beside a small wooden bathroom tray; on the left bathroom shelf sit neatly folded towels and a classic matte green German Natron baking soda box, and at the far right edge a man's legs in relaxed blue jeans and shoes stand calmly in the background. Her left 5-finger hand holds a clear glass bowl of smooth white Natron cream paste while her right 5-finger hand gently mixes and applies a dab onto a fresh whole ginger root on a small ceramic dish, looking up into the smartphone lens with wide amused eyes mid-sentence. Natural unretouched skin, ordinary anonymous everyday German woman, 24mm broad deep focus, neutral raw color pipeline, strictly zero captions or overlays.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The woman in the reference image speaks aloud in natural German ({var_woman_ed_voice}): Wusstest du, wenn du abends vor dem Schlafen etwas Vicks und reines Natron mischst, glaubst du morgens kaum, was passiert?\nStarting immediately on frame 1, she gently stirs and applies the smooth white Natron paste from the glass bowl onto the fresh ginger root with her right hand, then glances up into the camera with wide amused eyes and natural casual posture. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Wusstest du, wenn du abends vor dem Schlafen etwas Vicks und reines Natron mischst, glaubst du morgens kaum, was passiert?"
+    },
+    {
+      "index": 1,
+      "is_cta": true,
+      "two_people": false,
+      "expected_max_faces": 1,
+      "max_allowed_hands": 2,
+      "anchor_scene_indices": [0],
+      "aspect_image": 2,
+      "aspect_video": 1,
+      "image_prompt": "IMPORTANT: THIS IS IPHONE FOOTAGE!! KEEP THE SAME LIGHTING AND QUALITY. Strictly zero text, zero subtitles, zero UI.\n\nMODE: CONTINUITY EDIT FROM REFERENCE 1 (slot #{var_slot_num}). Keep 100% {var_woman_ed_short} wearing {var_woman_ed_casual} inside the exact same bright home bathroom from Reference 1. Chest-up frontal eye-level smartphone close-medium shot of her standing alone facing the camera, holding a matte green rectangular German 'Natron' cardboard box upright at chest height with both natural 5-finger hands, smiling warmly straight into the lens mid-sentence. Natural unretouched skin texture, 24mm broad deep focus, neutral raw color pipeline, strictly zero captions, zero subtitles, zero UI.",
+      "video_prompt": "RAW UNEDITED SMARTPHONE CAMERA FOOTAGE (STRICTLY ZERO ON-SCREEN TEXT, ZERO SUBTITLES, ZERO CAPTIONS, ZERO SOCIAL MEDIA UI). Spoken audio only, never written on screen. The exact same woman speaks aloud in natural German ({var_woman_ed_voice}): Es unterstützt die natürliche Durchblutung über Nacht. Klick auf den Link in den Kommentaren für die komplette Anleitung.\nStarting immediately on frame 1, holding the matte green Natron box steadily with both hands at chest height, she speaks warmly straight into the smartphone lens with an encouraging nod on the final words. Static locked-off 24mm smartphone camera, zero zoom, zero cuts, spoken voice only, zero music, zero captions, zero UI.",
+      "speech": "Es unterstützt die natürliche Durchblutung über Nacht. Klick auf den Link in den Kommentaren für die komplette Anleitung."
+    }
+  ]
+}
