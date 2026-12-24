@@ -71,3 +71,26 @@ def test_webhook_and_hub_adapters_disabled_when_blank() -> None:
     assert hub.is_enabled() is False
     assert wh.on_event("job_completed", {})["skipped"] == "disabled"
     assert hub.on_event("job_completed", {})["skipped"] == "disabled"
+
+
+def test_power_modes_and_cli_power(tmp_path: Path) -> None:
+    from cli import main as cli_main
+    from flow_engine.config import POWER_MODES, FlowStudioConfig, normalize_power_mode
+
+    assert normalize_power_mode("1") == "normal"
+    assert normalize_power_mode("2") == "turbo"
+    assert normalize_power_mode("3") == "max"
+    assert set(POWER_MODES.keys()) == {"normal", "turbo", "max"}
+
+    cfg = FlowStudioConfig(project_root=tmp_path)
+    cfg.apply_power_mode("turbo")
+    assert cfg.power_mode == "turbo"
+    assert cfg.video_chunk_max == 12
+    assert cfg.max_workers == 14
+
+    env_p = tmp_path / ".env"
+    rc = cli_main(["power", "--mode", "max", "--env-file", str(env_p)])
+    assert rc == 0
+    txt = env_p.read_text(encoding="utf-8")
+    assert "FLOW_POWER_MODE=max" in txt
+    assert "FLOW_VIDEO_CHUNK_MAX=23" in txt

@@ -23,6 +23,16 @@ if not exist ".env" (
 )
 
 echo.
+echo Escolha a potencia inicial do motor:
+echo   1^) Modo Normal          ^(Seguro / PACK-4, zero Atividade Incomum^)
+echo   2^) Modo Mais Geracoes   ^(Equilibrado / 12x, ~100-120 videos/h^)
+echo   3^) Modo Potencia Maxima ^(Conta e Risco / 23x Super-Batch^)
+set "POWER_CHOICE=1"
+set /p "POWER_CHOICE=Opcao [1/2/3, Enter=1]: "
+if "%POWER_CHOICE%"=="" set "POWER_CHOICE=1"
+python cli.py power --mode "%POWER_CHOICE%"
+
+echo.
 echo Running system doctor...
 python cli.py doctor
 

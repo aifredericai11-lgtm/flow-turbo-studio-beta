@@ -21,6 +21,18 @@ if [ ! -f ".env" ]; then
 fi
 
 echo ""
+echo "Escolha a potencia inicial do motor:"
+echo "  1) Modo Normal          (Seguro / PACK-4, zero Atividade Incomum)"
+echo "  2) Modo Mais Geracoes   (Equilibrado / 12x, ~100-120 videos/h)"
+echo "  3) Modo Potencia Maxima (Conta e Risco / 23x Super-Batch)"
+POWER_CHOICE="1"
+if [ -t 0 ]; then
+  read -r -p "Opcao [1/2/3, Enter=1]: " USER_CHOICE || true
+  POWER_CHOICE="${USER_CHOICE:-1}"
+fi
+python cli.py power --mode "$POWER_CHOICE"
+
+echo ""
 echo "Running system doctor..."
 python cli.py doctor
 

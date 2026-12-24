@@ -14,7 +14,7 @@ from pathlib import Path
 
 from adapters.viral_catalog_sync import import_mp4_to_viral, sync_catalog
 from flow_engine.client import FlowClient
-from flow_engine.config import FlowStudioConfig
+from flow_engine.config import POWER_MODES, FlowStudioConfig, normalize_power_mode
 from flow_engine.hw import hardware_summary, launch_persistent_chrome
 from flow_engine.runner import BatchRunner
 from flow_engine.safety import sanitize_prompt
@@ -119,6 +119,48 @@ def _cmd_import_viral(
     return 0 if res.get("ok") else 1
 
 
+def _update_env_power(env_path: Path, mode: str, preset: dict) -> None:
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.is_file() else []
+    updates = {
+        "FLOW_POWER_MODE": mode,
+        "FLOW_VIDEO_CHUNK_MAX": str(preset["video_chunk_max"]),
+        "FLOW_MAX_WORKERS": str(preset["max_workers"]),
+        "FLOW_UPLOAD_COOLDOWN_S": str(int(preset["upload_cooldown_s"])),
+    }
+    seen: set[str] = set()
+    new_lines: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if "=" in stripped and not stripped.startswith("#"):
+            k = stripped.split("=", 1)[0].strip()
+            if k in updates:
+                new_lines.append(f"{k}={updates[k]}")
+                seen.add(k)
+                continue
+        new_lines.append(line)
+    for k, v in updates.items():
+        if k not in seen:
+            new_lines.append(f"{k}={v}")
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+
+
+def _cmd_power(cfg: FlowStudioConfig, mode: str | None, env_file: str | None) -> int:
+    chosen = mode
+    if not chosen:
+        print("\nEscolha a potencia do motor:")
+        print("  1) Modo Normal          (Seguro / PACK-4, zero Atividade Incomum)")
+        print("  2) Modo Mais Geracoes   (Equilibrado / 12x, ~100-120 videos/h)")
+        print("  3) Modo Potencia Maxima (Conta e Risco / 23x Super-Batch)")
+        chosen = input("Opcao [1/2/3, padrao=1]: ").strip() or "1"
+
+    key = normalize_power_mode(chosen)
+    preset = cfg.apply_power_mode(key)
+    target_env = Path(env_file) if env_file else (cfg.project_root / ".env")
+    _update_env_power(target_env, key, preset)
+    print(json.dumps({"ok": True, "power_mode": key, **preset, "env_file": str(target_env)}, ensure_ascii=False, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="flow-studio", description="Flow Studio Kit CLI")
     parser.add_argument("--env", default=None, help="Path to .env file")
@@ -137,6 +179,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--pilots", type=int, default=None, help="Run pilot batch (default 3)")
     p_run.add_argument("--count", type=int, default=None, help="Run full batch of N videos")
     p_run.add_argument("--model", default=None, help="Override video model")
+    p_run.add_argument("--power", default=None, choices=["normal", "turbo", "max"], help="Power preset (normal, turbo, max)")
     p_run.add_argument("--dry-run", action="store_true", help="Validate & plan without calling Flow")
 
     p_san = sub.add_parser("sanitize", help="Run pre-flight Veo safety sanitizer on a prompt")
@@ -146,6 +189,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv = sub.add_parser("server", help="Start HTTP REST API & Studio UI server")
     p_srv.add_argument("--host", default=None)
     p_srv.add_argument("--port", type=int, default=None)
+    p_srv.add_argument("--power", default=None, choices=["normal", "turbo", "max"], help="Power preset (normal, turbo, max)")
+
+    p_pwr = sub.add_parser("power", help="Select or change engine power mode (normal / turbo / max)")
+    p_pwr.add_argument("--mode", default=None, help="Power mode: normal (1), turbo (2), or max (3)")
+    p_pwr.add_argument("--env-file", default=None, help="Optional .env file to update")
 
     p_sync = sub.add_parser("sync-virals", help="Sync optional external recipes/sales/ranking/spy JSONs into virals_catalog.json")
     p_sync.add_argument("--recipes", default=None)
@@ -175,11 +223,17 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_chrome(cfg, port=args.port, slot=args.slot)
     if args.command == "status":
         return _cmd_status(cfg)
+    if args.command == "power":
+        return _cmd_power(cfg, mode=args.mode, env_file=args.env_file or args.env)
     if args.command == "run":
+        if args.power:
+            cfg.apply_power_mode(args.power)
         return _cmd_run(cfg, args.recipe, args.pilots, args.count, args.model, args.dry_run)
     if args.command == "sanitize":
         return _cmd_sanitize(args.prompt, args.tier)
     if args.command == "server":
+        if args.power:
+            cfg.apply_power_mode(args.power)
         return _cmd_server(cfg, args.host, args.port)
     if args.command == "sync-virals":
         return _cmd_sync_virals(cfg, args.recipes, args.sales, args.ranking, args.spy)

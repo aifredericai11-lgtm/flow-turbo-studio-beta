@@ -13,6 +13,48 @@ from typing import Any
 from dotenv import load_dotenv
 
 
+_POWER_ALIASES = {
+    "1": "normal",
+    "normal": "normal",
+    "safe": "normal",
+    "seguro": "normal",
+    "2": "turbo",
+    "turbo": "turbo",
+    "mais": "turbo",
+    "more": "turbo",
+    "3": "max",
+    "max": "max",
+    "maximo": "max",
+    "máximo": "max",
+}
+
+POWER_MODES: dict[str, dict[str, Any]] = {
+    "normal": {
+        "label": "Modo Normal (Seguro — PACK-4, zero Atividade Incomum)",
+        "video_chunk_max": 4,
+        "max_workers": 8,
+        "upload_cooldown_s": 20.0,
+    },
+    "turbo": {
+        "label": "Modo Mais Geracoes (Equilibrado — 12x, ~100-120 videos/h)",
+        "video_chunk_max": 12,
+        "max_workers": 14,
+        "upload_cooldown_s": 12.0,
+    },
+    "max": {
+        "label": "Modo Potencia Maxima (Conta e Risco — 23x Super-Batch)",
+        "video_chunk_max": 23,
+        "max_workers": 23,
+        "upload_cooldown_s": 6.0,
+    },
+}
+
+
+def normalize_power_mode(raw: str | None) -> str:
+    k = str(raw or "normal").strip().lower()
+    return _POWER_ALIASES.get(k, "normal")
+
+
 def _default_local_data_root() -> Path:
     """Return an OS-appropriate user data directory (XDG / AppData / Application Support)."""
     if sys.platform == "win32":
@@ -68,7 +110,8 @@ class FlowStudioConfig:
 
     default_video_model: str = "veo_3_1_i2v_lite_low_priority"
     default_image_model: str = "BELUGA"
-    max_workers: int = 10
+    power_mode: str = "normal"
+    max_workers: int = 8
     video_chunk_max: int = 4
     upload_cooldown_s: float = 20.0
     video_block_quarantine_min: float = 10.0
@@ -181,8 +224,9 @@ class FlowStudioConfig:
             default_cdp_url=f"http://127.0.0.1:{primary_port}",
             default_video_model=os.environ.get("FLOW_DEFAULT_VIDEO_MODEL") or "veo_3_1_i2v_lite_low_priority",
             default_image_model=os.environ.get("FLOW_DEFAULT_IMAGE_MODEL") or "BELUGA",
-            max_workers=max(1, int(os.environ.get("FLOW_MAX_WORKERS") or os.environ.get("MAX_WORKERS_FLOW_PARALELO") or "10")),
-            video_chunk_max=min(23, max(1, int(os.environ.get("FLOW_VIDEO_CHUNK_MAX") or "23"))),
+            power_mode=(os.environ.get("FLOW_POWER_MODE") or "normal").strip().lower(),
+            max_workers=max(1, int(os.environ.get("FLOW_MAX_WORKERS") or os.environ.get("MAX_WORKERS_FLOW_PARALELO") or "8")),
+            video_chunk_max=min(23, max(1, int(os.environ.get("FLOW_VIDEO_CHUNK_MAX") or "4"))),
             upload_cooldown_s=float(os.environ.get("FLOW_UPLOAD_COOLDOWN_S") or "20"),
             video_block_quarantine_min=float(os.environ.get("FLOW_VIDEO_BLOCK_QUARANTINE_MIN") or "10"),
             studio_host=os.environ.get("FLOW_STUDIO_HOST") or "127.0.0.1",
@@ -205,7 +249,19 @@ class FlowStudioConfig:
             openai_base_url=(os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").strip().rstrip("/"),
             anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip(),
         )
+        if os.environ.get("FLOW_POWER_MODE") and not os.environ.get("FLOW_VIDEO_CHUNK_MAX"):
+            cfg.apply_power_mode(cfg.power_mode)
         return cfg
+
+    def apply_power_mode(self, mode: str) -> dict[str, Any]:
+        """Apply one of the 3 community power presets: normal, turbo, max."""
+        key = normalize_power_mode(mode)
+        preset = POWER_MODES[key]
+        self.power_mode = key
+        self.video_chunk_max = int(preset["video_chunk_max"])
+        self.max_workers = int(preset["max_workers"])
+        self.upload_cooldown_s = float(preset["upload_cooldown_s"])
+        return preset
 
     def to_public_dict(self) -> dict[str, Any]:
         """Return safe non-secret config summary for REST/UI inspection."""
@@ -217,6 +273,7 @@ class FlowStudioConfig:
             "cdp_ports": self.cdp_ports,
             "default_video_model": self.default_video_model,
             "default_image_model": self.default_image_model,
+            "power_mode": self.power_mode,
             "max_workers": self.max_workers,
             "video_chunk_max": self.video_chunk_max,
             "studio_host": self.studio_host,
